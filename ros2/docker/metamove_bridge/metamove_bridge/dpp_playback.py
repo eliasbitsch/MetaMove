@@ -54,6 +54,7 @@ from sensor_msgs.msg import JointState
 # tcp_fk lives next to this file; realpath so it resolves from the symlinked install too.
 sys.path.insert(0, os.path.dirname(os.path.realpath(__file__)))
 from tcp_fk import tcp_position  # noqa: E402
+from goal_core import abandon_send  # noqa: E402
 from moveit_msgs.msg import (
     Constraints,
     JointConstraint,
@@ -354,7 +355,12 @@ class DppPlayback(Node):
         goal.trajectory = res.solution
         if not self._exec_client.wait_for_server(timeout_sec=5.0):
             return None
-        gh = self._wait(self._exec_client.send_goal_async(goal))
+        send = self._exec_client.send_goal_async(goal)
+        gh = self._wait(send)
+        if gh is None:
+            # Not answered within 10 s: if it is accepted later it would run with no
+            # handle a pause/stop could cancel - cancel it the moment it shows up.
+            abandon_send(send)
         if gh is None or not gh.accepted:
             self.get_logger().warn(f'{wp["name"]}: straight line rejected by /execute_trajectory')
             return False
@@ -362,6 +368,10 @@ class DppPlayback(Node):
         r = self._wait(gh.get_result_async(), timeout=600.0)
         with self._goal_lock:
             self._goal_handle = None
+        if r is None:
+            # Still running after 600 s (frozen at live_speed 0?): do not leave it
+            # running untracked while the loop moves on to the next waypoint.
+            gh.cancel_goal_async()
         code = r.result.error_code.val if r is not None and r.result and r.result.error_code else -1
         if code == 1:
             return True
