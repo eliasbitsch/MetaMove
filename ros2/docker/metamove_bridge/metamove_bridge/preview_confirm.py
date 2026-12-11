@@ -39,7 +39,7 @@ from std_msgs.msg import Float32, Float64MultiArray, String
 
 sys.path.insert(0, os.path.dirname(os.path.realpath(__file__)))
 from preview_core import (clamp_to_box, execution_abort_reason, inside_box,  # noqa: E402
-                          max_joint_jump, relative_target)
+                          max_joint_jump, pose_is_valid, relative_target)
 from tcp_fk import tcp_position  # noqa: E402
 
 J = ['joint_1', 'joint_2', 'joint_3', 'joint_4', 'joint_5', 'joint_6']
@@ -116,6 +116,9 @@ class PreviewConfirm(Node):
             return
         p, o = m.pose.position, m.pose.orientation
         pose = ((p.x, p.y, p.z), (o.x, o.y, o.z, o.w))
+        if not pose_is_valid(*pose):
+            self.get_logger().warn('handle pose with NaN/inf dropped', throttle_duration_sec=2.0)
+            return
         now = time.monotonic()
         with self._lock:
             if now - self._last_handle_t > GRAB_GAP_S or self._h0 is None:

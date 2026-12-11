@@ -1,6 +1,7 @@
 import math
 
-from preview_core import clamp_to_box, execution_abort_reason, inside_box, q_angle_deg, relative_target
+from preview_core import (clamp_to_box, execution_abort_reason, inside_box, pose_is_valid,
+                          q_angle_deg, relative_target)
 
 I = (0.0, 0.0, 0.0, 1.0)
 
@@ -60,3 +61,16 @@ def test_confirmed_move_stops_on_headset_off_mode_change_reset_or_silent_scaler(
     assert execution_abort_reason(False, False, 0.1, False) == 'left MANUAL'
     assert execution_abort_reason(True, False, 0.1, True) == 'reset'
     assert 'scaler' in execution_abort_reason(True, False, 5.0, False)
+
+
+def test_pose_validation():
+    assert pose_is_valid((0.5, 0.0, 0.6), I)
+    assert not pose_is_valid((float('nan'), 0.0, 0.6), I)
+    assert not pose_is_valid((0.5, float('inf'), 0.6), I)
+    assert not pose_is_valid((0.5, 0.0, 0.6), (0.0, 0.0, 0.0, 0.0))
+
+
+def test_nan_is_not_clamped_away():
+    """Why the relay checks before clamping: NaN survives the box clamp."""
+    c, _ = clamp_to_box((float('nan'), 0.0, 0.6), (-1, -1, 0), (1, 1, 1))
+    assert math.isnan(c[0])
