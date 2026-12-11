@@ -95,6 +95,10 @@ class DppPlayback(Node):
         self._wp_name = ''
         self._goal_handle = None
         self._goal_lock = threading.Lock()
+        # Bumped by pause/stop/home BEFORE they touch any flag. A goal that was still
+        # being sent when one of them arrived (no handle to cancel yet) is cancelled
+        # as soon as its handle exists, instead of running its whole segment.
+        self._cancel_gen = 0
         self._stop = False
         self._go_home = False
         # Every (re)start of the path goes through HOME first: the robot may have been
@@ -153,7 +157,18 @@ class DppPlayback(Node):
     def _publish_state(self) -> None:
         self._state_pub.publish(String(data=json.dumps({'state': self._state, 'wp': self._wp_name})))
 
+    def _bump_cancel_gen(self) -> None:
+        with self._goal_lock:
+            self._cancel_gen += 1
+
+    def _track_goal(self, gh, gen: int) -> None:
+        with self._goal_lock:
+            self._goal_handle = gh
+            if self._cancel_gen != gen:
+                gh.cancel_goal_async()
+
     def _svc_pause(self, _req, resp):
+        self._bump_cancel_gen()
         if not self._paused:
             self._pause_pose = list(self._joints_now) if self._joints_now else None
         self._paused = True
@@ -205,6 +220,7 @@ class DppPlayback(Node):
         return resp
 
     def _svc_stop(self, _req, resp):
+        self._bump_cancel_gen()
         self._stop = True
         self._paused = True
         self._state = 'stopped'
@@ -217,6 +233,7 @@ class DppPlayback(Node):
 
     def _svc_home(self, _req, resp):
         # Stop looping, plan a smooth move to the home pose, then stay there.
+        self._bump_cancel_gen()
         self._paused = True
         self._go_home = True
         self._interrupted = True
@@ -277,14 +294,14 @@ class DppPlayback(Node):
             time.sleep(0.01)
         return future.result()
 
-    def _execute_one(self, wp: dict) -> bool:
+    def _execute_one(self, wp: dict, gen: int) -> bool:
         if bool(self.get_parameter('linear_enabled').value):
-            linear = self._execute_linear(wp)
+            linear = self._execute_linear(wp, gen)
             if linear is not None:
                 return linear
-        return self._execute_joint(wp)
+        return self._execute_joint(wp, gen)
 
-    def _execute_linear(self, wp: dict):
+    def _execute_linear(self, wp: dict, gen: int):
         """Straight TCP line for approach/retreat moves. None = not applicable, fall back."""
         q0 = self._joints_now
         if q0 is None:
@@ -341,8 +358,7 @@ class DppPlayback(Node):
         if gh is None or not gh.accepted:
             self.get_logger().warn(f'{wp["name"]}: straight line rejected by /execute_trajectory')
             return False
-        with self._goal_lock:
-            self._goal_handle = gh
+        self._track_goal(gh, gen)
         r = self._wait(gh.get_result_async(), timeout=600.0)
         with self._goal_lock:
             self._goal_handle = None
@@ -352,7 +368,7 @@ class DppPlayback(Node):
         self.get_logger().warn(f'{wp["name"]}: straight line execution error_code={code}')
         return False
 
-    def _execute_joint(self, wp: dict) -> bool:
+    def _execute_joint(self, wp: dict, gen: int) -> bool:
         goal = self._build_goal(wp)
         if not self._mg_client.wait_for_server(timeout_sec=5.0):
             self.get_logger().error('/move_action server not available')
@@ -364,8 +380,7 @@ class DppPlayback(Node):
         if gh is None or not gh.accepted:
             self.get_logger().warn(f'{wp["name"]}: goal rejected')
             return False
-        with self._goal_lock:
-            self._goal_handle = gh
+        self._track_goal(gh, gen)
         result_future = gh.get_result_async()
         while rclpy.ok() and not result_future.done():
             time.sleep(0.02)
@@ -389,14 +404,21 @@ class DppPlayback(Node):
         pass_count = 0
         ok_count = 0
         fail_count = 0
-        while rclpy.ok() and not self._stop:
+        while rclpy.ok():
+            # Snapshot before reading any flag, see _cancel_gen. _interrupted is reset
+            # here too, so a pause landing after the snapshot is still seen as one.
+            self._interrupted = False
+            gen = self._cancel_gen
             if self._go_home:
                 self._go_home = False
+                # The home request itself bumped the generation; only a later
+                # pause/stop/home may cancel this move.
+                gen = self._cancel_gen
                 self._paused = True
                 self.get_logger().info('HOME — fahre zu [0,0,0,0,90,0] und bleibe stehen')
                 self._state, self._wp_name = 'homing', 'HOME'
                 self._execute_one({'name': 'HOME',
-                                   'joints': [0.0, 0.0, 0.0, 0.0, 1.5707963, 0.0]})
+                                   'joints': [0.0, 0.0, 0.0, 0.0, 1.5707963, 0.0]}, gen)
                 if self._paused and self._state == 'homing':
                     self._state = 'at_home'
                 continue
@@ -407,7 +429,7 @@ class DppPlayback(Node):
                 self.get_logger().info('START via HOME - fahre zu [0,0,0,0,90,0], dann ab dem ersten Wegpunkt')
                 self._state, self._wp_name = 'homing', 'HOME'
                 ok = self._execute_one({'name': 'HOME',
-                                        'joints': [0.0, 0.0, 0.0, 0.0, 1.5707963, 0.0]})
+                                        'joints': [0.0, 0.0, 0.0, 0.0, 1.5707963, 0.0]}, gen)
                 if ok and not self._paused:
                     self._restart = False
                     i = 0
@@ -425,8 +447,7 @@ class DppPlayback(Node):
             self.get_logger().info(
                 f'pass {pass_count} · {wp["name"]} · v={v:.2f} · ok={ok_count} fail={fail_count}'
             )
-            self._interrupted = False
-            success = self._execute_one(wp)
+            success = self._execute_one(wp, gen)
             if not success and self._interrupted:
                 # Cancelled by a pause - same target again on resume, not the next one
                 # (even if the resume came before the cancelled goal reported back).
