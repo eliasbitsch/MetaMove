@@ -85,3 +85,23 @@ def test_short_command_never_passes():
     g.decide(RUN, ON, HOME, near(1.0))
     out, _ = g.decide(RUN, ON, HOME, near(1.0)[:3])
     assert out == HOME and not g.armed
+
+
+def test_command_gap_disarms_so_a_late_stale_target_cannot_pass():
+    """Commands stop (servo paused, ROS restart) - a latched old target that shows up
+    later must not drive the arm, even if it is within the jump tolerance."""
+    g = CommandGuard()
+    g.decide(RUN, ON, HOME, near(1.0))
+    out, trip = g.decide(RUN, ON, HOME, None)        # no fresh command any more
+    assert out == HOME and trip is None and not g.armed
+    out, _ = g.decide(RUN, ON, HOME, near(10))       # stale target re-delivered
+    assert out == HOME and not g.armed
+
+
+def test_command_gap_then_fresh_plan_rearms():
+    g = CommandGuard()
+    g.decide(RUN, ON, HOME, near(1.0))
+    g.decide(RUN, ON, HOME, None)
+    out, _ = g.decide(RUN, ON, HOME, near(0.5))
+    assert g.armed and out == near(0.5)
+
