@@ -72,7 +72,21 @@ function openStream() {
 }
 
 ipcMain.handle('ps', (_e, action) => runPs(action));
-ipcMain.handle('open-dashboard', (_e, sub) => shell.openExternal(DASHBOARD_URL + (sub || '')));
+// The renderer only picks a page on the dashboard. Anything that would leave it
+// ("@evil.example/", "//host", "\\host", a non-string) is refused instead of being
+// handed to the system browser / protocol handler.
+function dashboardUrl(sub) {
+  if (sub == null || sub === '') return DASHBOARD_URL;
+  if (typeof sub !== 'string' || !/^[/?#]/.test(sub) || /^\/\/|\\/.test(sub)) return null;
+  try {
+    const url = new URL(DASHBOARD_URL + sub);
+    return url.origin === new URL(DASHBOARD_URL).origin ? url.href : null;
+  } catch { return null; }
+}
+ipcMain.handle('open-dashboard', (_e, sub) => {
+  const url = dashboardUrl(sub);
+  return url ? shell.openExternal(url) : false;
+});
 ipcMain.handle('open-stream', () => openStream());
 // Window buttons act on whichever window sent them.
 ipcMain.on('win', (e, cmd) => {
