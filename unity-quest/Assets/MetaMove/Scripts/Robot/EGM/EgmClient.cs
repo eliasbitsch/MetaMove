@@ -33,7 +33,8 @@ namespace MetaMove.Robot.EGM
         UdpClient _sock;
         Thread _rxThread;
         volatile bool _running;
-        IPEndPoint _remote;
+        volatile IPEndPoint _remote;
+        int _packetsRejected;
 
         readonly object _latestLock = new object();
         EgmRobotFeedback _latest;
@@ -49,10 +50,12 @@ namespace MetaMove.Robot.EGM
             {
                 _sock = new UdpClient(listenPort);
                 _sock.Client.ReceiveBufferSize = 1 << 20;
+                // Before the RX thread starts, so its source check never sees a null
+                // remote in fixed-host mode and pins the first stranger instead.
+                _remote = autoDetectRemote ? null : new IPEndPoint(IPAddress.Parse(remoteHost), remotePort);
                 _running = true;
                 _rxThread = new Thread(RxLoop) { IsBackground = true, Name = "EGM-RX" };
                 _rxThread.Start();
-                if (!autoDetectRemote) _remote = new IPEndPoint(IPAddress.Parse(remoteHost), remotePort);
                 Debug.Log($"[EGM] Listening on UDP {listenPort}");
             }
             catch (Exception e)
@@ -89,7 +92,16 @@ namespace MetaMove.Robot.EGM
                 try
                 {
                     byte[] data = _sock.Receive(ref ep);
-                    if (autoDetectRemote && _remote == null) _remote = ep;
+                    // Only the controller may feed us: a stranger's packet would become the
+                    // "measured" pose (hold pose on Stop, /joint_states) or steal the
+                    // command stream if it arrived first.
+                    var pinned = _remote;
+                    if (!EgmSourceFilter.Accept(ref pinned, ep, autoDetectRemote))
+                    {
+                        Interlocked.Increment(ref _packetsRejected);
+                        continue;
+                    }
+                    if (_remote == null) _remote = pinned;
                     var fb = EgmRobotFeedback.Parse(data, data.Length);
                     lock (_latestLock) { _latest = fb; _hasLatest = true; }
                     Interlocked.Increment(ref _packetsReceived);
@@ -130,5 +142,26 @@ namespace MetaMove.Robot.EGM
 
         public float MeasuredHz => _hz;
         public bool Connected => _remote != null && _hasLatest;
+        public int PacketsRejected => _packetsRejected;
+    }
+
+    // Which UDP sender may talk to us (pure, tested outside Unity).
+    public static class EgmSourceFilter
+    {
+        // pinned: the controller endpoint (null = not known yet). With autoDetect the
+        // first sender is pinned and afterwards only that address AND port pass. Fixed
+        // host (autoDetect off): the configured address passes from any source port.
+        public static bool Accept(ref IPEndPoint pinned, IPEndPoint from, bool autoDetect)
+        {
+            if (from == null) return false;
+            if (pinned == null)
+            {
+                if (!autoDetect) return false;
+                pinned = new IPEndPoint(from.Address, from.Port);
+                return true;
+            }
+            if (!pinned.Address.Equals(from.Address)) return false;
+            return !autoDetect || pinned.Port == from.Port;
+        }
     }
 }
