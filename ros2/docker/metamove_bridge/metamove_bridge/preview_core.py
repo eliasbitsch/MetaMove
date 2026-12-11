@@ -69,3 +69,20 @@ def inside_box(p: Vec, lo: Vec, hi: Vec, tol: float = 1e-3) -> bool:
 
 def max_joint_jump(a: list[float], b: list[float]) -> float:
     return max(abs(x - y) for x, y in zip(a, b))
+
+
+def execution_abort_reason(manual: bool, stale: bool, scaler_age_s: float,
+                           reset: bool, max_scaler_age_s: float = 1.0) -> str | None:
+    """Why a confirmed move must stop now, or None. The scaler pauses only the
+    playback; a preview move has to watch for the same signals itself: leaving
+    MANUAL, no headset distance (headset off, link lost), a scaler that went
+    silent (crashed - nobody watches the distance then), or a reset."""
+    if reset:
+        return 'reset'
+    if not manual:
+        return 'left MANUAL'
+    if scaler_age_s > max_scaler_age_s:
+        return 'no /robot/scaler_state'
+    if stale:
+        return 'no headset distance (headset off?)'
+    return None
