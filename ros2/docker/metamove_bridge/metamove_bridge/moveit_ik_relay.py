@@ -33,6 +33,13 @@ from std_msgs.msg import Float64MultiArray
 from moveit_msgs.srv import GetPositionFK, GetPositionIK
 from moveit_msgs.msg import PositionIKRequest, RobotState
 
+import os
+import sys
+
+# preview_core lives next to this file; realpath so it resolves from the symlinked install too.
+sys.path.insert(0, os.path.dirname(os.path.realpath(__file__)))
+from preview_core import pose_is_valid  # noqa: E402
+
 
 JOINT_NAMES = ['joint_1', 'joint_2', 'joint_3', 'joint_4', 'joint_5', 'joint_6']
 
@@ -117,6 +124,13 @@ class MoveItIkRelay(Node):
         self._joint_state_time = self.get_clock().now().nanoseconds * 1e-9
 
     def _on_target(self, msg: PoseStamped) -> None:
+        p, o = msg.pose.position, msg.pose.orientation
+        if not pose_is_valid((p.x, p.y, p.z), (o.x, o.y, o.z, o.w)):
+            # Dropped, not clamped: NaN passes the box clamp. The target then goes
+            # stale and the relay falls silent.
+            self.get_logger().warn('ik_target with NaN/inf or zero quaternion dropped',
+                                   throttle_duration_sec=1.0)
+            return
         self._latest_target = msg
         self._target_time = self.get_clock().now().nanoseconds * 1e-9
 
