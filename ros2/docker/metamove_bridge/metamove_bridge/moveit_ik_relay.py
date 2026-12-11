@@ -111,8 +111,9 @@ class MoveItIkRelay(Node):
         for i, name in enumerate(msg.name):
             if name in JOINT_NAMES:
                 idx = JOINT_NAMES.index(name)
-                if idx < len(msg.position):
-                    self._latest_state[idx] = msg.position[idx]
+                # msg.position follows msg.name (i), not our JOINT_NAMES order (idx).
+                if i < len(msg.position):
+                    self._latest_state[idx] = msg.position[i]
         self._joint_state_time = self.get_clock().now().nanoseconds * 1e-9
 
     def _on_target(self, msg: PoseStamped) -> None:
