@@ -34,7 +34,7 @@ import egm_pb2  # noqa: E402
 
 import roslibpy  # noqa: E402
 
-from command_guard import CommandGuard  # noqa: E402
+from command_guard import CommandGuard, EgmSourceFilter  # noqa: E402
 
 JOINT_NAMES = [f"joint_{i}" for i in range(1, 7)]
 DEG2RAD = math.pi / 180.0
@@ -104,6 +104,9 @@ def main() -> int:
     ap.add_argument("--ros-lost-exit-s", type=float, default=3.0,
                     help="exit (code 3) when rosbridge has been gone this long, so the "
                          "supervisor loop in tools/metamove_up.ps1 restarts us cleanly")
+    ap.add_argument("--robot-ip", default="",
+                    help="only accept EGM packets from this controller IP ('' = pin the "
+                         "first sender); packets from anyone else are dropped")
     ap.add_argument("--pause-service", default="/dpp_playback/pause",
                     help="Trigger service called on a trip ('' = none)")
     args = ap.parse_args()
@@ -124,6 +127,7 @@ def main() -> int:
     sub.subscribe(on_servo_command)
 
     guard = CommandGuard(args.arm_tol_deg, args.jump_tol_deg)
+    source = EgmSourceFilter(args.robot_ip)
     # Compact state for robot_status ("why is it not moving?"), 5 Hz.
     status_pub = roslibpy.Topic(ros, "/egm/status", "std_msgs/String")
     status_pub.advertise()
@@ -186,6 +190,13 @@ def main() -> int:
                 })}))
                 continue
             t_recv = time.monotonic()
+            if not source.accept(addr):
+                # Not our controller: never let it into /joint_states or the guard,
+                # and never answer it with a command.
+                if source.rejected in (1, 10) or source.rejected % 1000 == 0:
+                    print(f"[bridge] dropped EGM packet from {addr} (robot is {source.source or args.robot_ip}), "
+                          f"{source.rejected} so far", flush=True)
+                continue
             try:
                 robot = egm_pb2.EgmRobot()
                 robot.ParseFromString(data)
