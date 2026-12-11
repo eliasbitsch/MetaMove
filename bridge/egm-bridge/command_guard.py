@@ -11,7 +11,11 @@ dynamics. This guard closes that:
     on a command within ``arm_tol_deg`` of the measured pose - a freshly
     planned trajectory or a freshly seeded grab, never a stale far target;
   * while armed, a command more than ``jump_tol_deg`` from the measured pose
-    trips it.
+    trips it;
+  * a gap in the command stream disarms it quietly (no trip, no pause): ROS
+    publishes /servo_node/commands TRANSIENT_LOCAL, so a rosbridge reconnect can
+    re-deliver an old target, and that must not pass just because it is within
+    ``jump_tol_deg``. The next freshly planned command re-arms it.
 
 Disarmed = echo the measured pose, so the robot holds still.
 """
@@ -40,6 +44,7 @@ class CommandGuard:
             return feedback_deg, self._trip(
                 f"robot not ready (rapidExecState={rapid_state}, motorState={motor_state})")
         if command_deg is None:
+            self.armed = False
             return feedback_deg, None
         # A command that does not cover every measured joint, or holds NaN/inf,
         # must never pass: zip() would silently skip joints and NaN compares
@@ -63,3 +68,4 @@ class CommandGuard:
         self.armed = False
         self.last_trip = reason
         return reason if was else None
+
