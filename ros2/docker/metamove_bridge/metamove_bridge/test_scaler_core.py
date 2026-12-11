@@ -1,4 +1,4 @@
-from scaler_core import should_send
+from scaler_core import manual_stop_needed, should_send
 
 
 def test_first_value_is_sent():
@@ -18,3 +18,17 @@ def test_freeze_is_always_sent():
 def test_repeated_zero_is_not_resent():
     assert not should_send(0.0, 0.0, 0.01)
 
+
+def test_manual_headset_off_stops_once():
+    assert manual_stop_needed(False, False, True, False)
+    assert not manual_stop_needed(False, False, True, True)
+
+
+def test_manual_stop_at_startup_without_headset():
+    assert manual_stop_needed(False, False, True, None)
+
+
+def test_auto_or_override_or_fresh_does_not_stop():
+    assert not manual_stop_needed(True, False, True, False)
+    assert not manual_stop_needed(False, True, True, False)
+    assert not manual_stop_needed(False, False, False, True)

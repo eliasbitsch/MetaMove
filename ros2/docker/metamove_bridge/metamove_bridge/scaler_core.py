@@ -12,3 +12,12 @@ def should_send(v: float, last_sent: float | None, min_delta: float) -> bool:
         return True
     return abs(v - last_sent) >= min_delta
 
+
+def manual_stop_needed(enabled: bool, override: bool, stale: bool,
+                       prev_stale: bool | None) -> bool:
+    """MANUAL mode and the headset distance just went stale (headset off, app
+    paused, link lost): whatever moves the arm right now (Home, a confirmed
+    preview) must stop. In AUTO the playback pause already does that."""
+    if enabled or override or not stale:
+        return False
+    return prev_stale is not True
