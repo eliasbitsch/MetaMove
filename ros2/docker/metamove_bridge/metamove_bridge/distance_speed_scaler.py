@@ -21,6 +21,8 @@ from __future__ import annotations
 
 import json
 import math
+import os
+import sys
 import threading
 import time
 
@@ -30,6 +32,10 @@ from std_msgs.msg import Bool, Float32, String
 from std_srvs.srv import Trigger
 from rcl_interfaces.srv import SetParameters
 from rcl_interfaces.msg import Parameter, ParameterType, ParameterValue
+
+# scaler_core lives next to this file; realpath so it resolves from the symlinked install too.
+sys.path.insert(0, os.path.dirname(os.path.realpath(__file__)))
+from scaler_core import should_send  # noqa: E402
 
 
 class DistanceSpeedScaler(Node):
@@ -260,7 +266,7 @@ class DistanceSpeedScaler(Node):
 
         if (now - self._last_send_t) < 1.0 / float(self.get_parameter('max_rate_hz').value):
             return
-        if self._last_sent is not None and abs(v - self._last_sent) < float(self.get_parameter('min_delta').value):
+        if not should_send(v, self._last_sent, float(self.get_parameter('min_delta').value)):
             return
         if self._set_live_speed(v):
             self._last_sent = v
