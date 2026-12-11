@@ -86,3 +86,11 @@ def execution_abort_reason(manual: bool, stale: bool, scaler_age_s: float,
     if stale:
         return 'no headset distance (headset off?)'
     return None
+
+
+def pose_is_valid(p: Vec, q: Quat) -> bool:
+    """Finite position and a usable (non-zero, finite) quaternion. NaN slips through
+    min/max clamping (min(max(nan, lo), hi) is nan), so it is checked up front."""
+    if not all(math.isfinite(v) for v in (*p, *q)):
+        return False
+    return sum(v * v for v in q) > 1e-6
