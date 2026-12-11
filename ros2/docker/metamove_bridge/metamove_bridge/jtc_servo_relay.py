@@ -14,6 +14,10 @@ Parameters:
   time_scale   (default 2.0)  — replay N x slower than planned (safety)
   rate_hz      (default 50.0) — interpolation/publish rate
   tolerance_deg(default 2.0)  — final convergence check via /joint_states
+  start_tolerance_deg (default 3.0) — reject a trajectory whose first point
+                                (at t = 0) is further than this from /joint_states;
+                                MoveIt checks 0.05 rad itself, this also covers goals
+                                sent straight to the action server. 0 = off.
   max_tcp_speed(default 0.38) — cap on the Cartesian TCP (tool0) speed [m/s]; a
                                 trajectory whose peak would exceed it is replayed
                                 slower as a whole. 0 = off.
@@ -47,6 +51,7 @@ from std_srvs.srv import SetBool, Trigger
 # tcp_fk lives next to this file; realpath so it resolves from the symlinked install too.
 sys.path.insert(0, os.path.dirname(os.path.realpath(__file__)))
 from tcp_fk import peak_tcp_speed  # noqa: E402
+from trajectory_core import TrajectoryRejected, interpolate, prepare_keys  # noqa: E402
 
 JOINT_NAMES = ['joint_1', 'joint_2', 'joint_3', 'joint_4', 'joint_5', 'joint_6']
 R2D = 180.0 / math.pi
@@ -59,6 +64,9 @@ class JtcServoRelay(Node):
         self.declare_parameter('rate_hz', 50.0)
         self.declare_parameter('tolerance_deg', 2.0)
         self.declare_parameter('max_tcp_speed', 0.38)
+        self.declare_parameter('start_tolerance_deg', 3.0)
+        # A goal needs a /joint_states reading no older than this (s).
+        self.declare_parameter('joint_state_timeout', 1.0)
         # live_speed (0..1): continuous throttle read EVERY tick. The trajectory
         # is replayed via a time-cursor advanced by period*live_speed, so the
         # distance scaler can change speed mid-motion. 0 = freeze (hold pose),
@@ -77,6 +85,7 @@ class JtcServoRelay(Node):
 
         self._js_lock = threading.Lock()
         self._js: list[float] | None = None
+        self._js_t = 0.0
         self.create_subscription(JointState, '/joint_states', self._on_js, 10,
                                  callback_group=self._cb_group)
         self.create_service(Trigger, 'jtc_relay/stop_now', self._on_stop,
@@ -120,8 +129,11 @@ class JtcServoRelay(Node):
             idx = [list(msg.name).index(n) for n in JOINT_NAMES]
         except ValueError:
             return
+        if max(idx) >= len(msg.position):
+            return
         with self._js_lock:
             self._js = [msg.position[i] for i in idx]
+            self._js_t = time.monotonic()
 
     def _on_goal(self, _req) -> GoalResponse:
         if self._busy.locked():
@@ -130,6 +142,9 @@ class JtcServoRelay(Node):
         with self._js_lock:
             if self._js is None:
                 self.get_logger().warn('goal rejected — no /joint_states yet')
+                return GoalResponse.REJECT
+            if time.monotonic() - self._js_t > float(self.get_parameter('joint_state_timeout').value):
+                self.get_logger().warn('goal rejected — /joint_states stale')
                 return GoalResponse.REJECT
         return GoalResponse.ACCEPT
 
@@ -171,6 +186,21 @@ class JtcServoRelay(Node):
         for p in pts:
             t = p.time_from_start.sec + p.time_from_start.nanosec * 1e-9
             raw.append((t, [p.positions[i] for i in idx]))
+        # Checked against the pose NOW, not at goal time: a goal queued behind the
+        # busy lock may start long after it was planned.
+        with self._js_lock:
+            js_now = list(self._js) if self._js else None
+            js_age = time.monotonic() - self._js_t
+        if js_age > float(self.get_parameter('joint_state_timeout').value):
+            js_now = None
+        try:
+            raw = prepare_keys(raw, js_now, math.radians(
+                float(self.get_parameter('start_tolerance_deg').value)))
+        except (TrajectoryRejected, IndexError) as e:
+            self.get_logger().error(f'trajectory rejected: {e}')
+            handle.abort()
+            result.error_code = result.INVALID_GOAL
+            return result
 
         # TCP speed cap: stretch the whole trajectory further if its peak TCP
         # speed at the configured time_scale would exceed max_tcp_speed.
@@ -227,15 +257,7 @@ class JtcServoRelay(Node):
                 tc += period * sp
                 if tc >= total:
                     break
-                while ki + 1 < len(keys) and keys[ki + 1][0] <= tc:
-                    ki += 1
-                (t0, q0) = keys[ki]
-                (t1, q1) = keys[min(ki + 1, len(keys) - 1)]
-                if t1 <= t0:
-                    q = list(q1)
-                else:
-                    a = (tc - t0) / (t1 - t0)
-                    q = [x0 + a * (x1 - x0) for x0, x1 in zip(q0, q1)]
+                q, ki = interpolate(keys, tc, ki)
                 m = Float64MultiArray()
                 m.data = q
                 self._cmd_pub.publish(m)
