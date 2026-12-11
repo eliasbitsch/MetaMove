@@ -237,6 +237,12 @@ class MoveItIkRelay(Node):
         fk.header.frame_id = 'base_link'
         fk.fk_link_names = ['tool0']
         fk.robot_state.joint_state = JointState(name=list(JOINT_NAMES), position=list(cmd))
+        if not self.fk_cli.service_is_ready():
+            # A call to a missing service never completes and would leave _in_flight
+            # set for good (MANUAL dead until restart). Drop this step and hold.
+            self._in_flight = False
+            self.get_logger().warn('/compute_fk not ready - command dropped', throttle_duration_sec=1.0)
+            return
         self.fk_cli.call_async(fk).add_done_callback(lambda f, c=cmd: self._on_fk_check(f, c))
 
     def _on_fk_check(self, future, cmd: list[float]) -> None:
