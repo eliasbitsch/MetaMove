@@ -17,6 +17,8 @@ Disarmed = echo the measured pose, so the robot holds still.
 """
 from __future__ import annotations
 
+import math
+
 RAPID_RUNNING = 2   # egm_pb2.EgmRobot.rapidExecState
 MOTORS_ON = 1       # egm_pb2.EgmRobot.motorState
 
@@ -39,6 +41,12 @@ class CommandGuard:
                 f"robot not ready (rapidExecState={rapid_state}, motorState={motor_state})")
         if command_deg is None:
             return feedback_deg, None
+        # A command that does not cover every measured joint, or holds NaN/inf,
+        # must never pass: zip() would silently skip joints and NaN compares
+        # False against both tolerances, so it would slip through while armed.
+        if (len(command_deg) != len(feedback_deg)
+                or not all(math.isfinite(c) for c in command_deg)):
+            return feedback_deg, self._trip("invalid command (wrong length or non-finite)")
         dev = max(abs(c - f) for c, f in zip(command_deg, feedback_deg))
         if not self.armed:
             if dev <= self.arm_tol_deg:
