@@ -20,6 +20,7 @@ Fail-safe: no distance for stale_timeout s -> 0 (freeze).
 from __future__ import annotations
 
 import json
+import math
 import threading
 import time
 
@@ -107,8 +108,14 @@ class DistanceSpeedScaler(Node):
             f"(EMA + slew, continuous)")
 
     def _on_dist(self, msg: Float32) -> None:
+        d = float(msg.data)
+        # NaN would poison the EMA for good (and _band(NaN) -> NaN live_speed);
+        # +inf would read as "nobody near" -> full speed. Drop such readings so
+        # the value goes stale and the fail-safe freeze applies.
+        if not math.isfinite(d) or d < 0.0:
+            return
         with self._lock:
-            self._raw_dist = float(msg.data)
+            self._raw_dist = d
             self._last_t = time.monotonic()
 
     def _on_enable_cmd(self, msg: Bool) -> None:
@@ -196,11 +203,13 @@ class DistanceSpeedScaler(Node):
             self._was_paused = None
         elif bool(self.get_parameter('pause_playback_on_stale').value):
             desired_paused = (not enabled) or stale
-            if desired_paused != self._was_paused:
+            cli = self._pause_cli if desired_paused else self._resume_cli
+            # Only latch the new gate state once the call actually went out;
+            # otherwise a pause requested while dpp_playback was not (yet) up
+            # would never be retried.
+            if desired_paused != self._was_paused and cli.service_is_ready():
                 self._was_paused = desired_paused
-                cli = self._pause_cli if desired_paused else self._resume_cli
-                if cli.service_is_ready():
-                    cli.call_async(Trigger.Request())
+                cli.call_async(Trigger.Request())
                 reason = 'MANUELL (IK)' if not enabled else 'keine Distanz (Brille ab?)'
                 self.get_logger().info(
                     f'STOP — {reason} → Playback pausiert' if desired_paused
