@@ -38,7 +38,25 @@ namespace MetaMove.EditorTools
             ("HandOnHandInteraction",             "22bd2d8cb611d194199ba808d815b4b8"),
         };
 
-        public void OnPreprocessBuild(BuildReport report) => Create();
+        public void OnPreprocessBuild(BuildReport report)
+        {
+            // Only the Meta samples build shows the tile menu. The MetaMove robot app
+            // would otherwise re-author the asset, copy/re-encode 17 thumbnails (dwebp)
+            // and ship them on every build. Same rule as MetaTileDiagnostic.Bootstrap.
+            if (!BuildHasMetaExampleScene())
+            {
+                Debug.Log("[SampleThumbnailsAuthor] no Meta example scene in the build - skipped");
+                return;
+            }
+            Create();
+        }
+
+        static bool BuildHasMetaExampleScene()
+        {
+            foreach (var s in EditorBuildSettings.scenes)
+                if (s.enabled && s.path.Contains("/Example Scenes/")) return true;
+            return false;
+        }
 
         static bool IsWebp(byte[] data)
         {
