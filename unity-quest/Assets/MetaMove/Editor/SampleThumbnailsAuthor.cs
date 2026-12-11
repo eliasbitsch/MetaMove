@@ -94,9 +94,17 @@ namespace MetaMove.EditorTools
                             { UseShellExecute = false, CreateNoWindow = true, RedirectStandardError = true };
                             using (var p = System.Diagnostics.Process.Start(psi))
                             {
-                                string err = p.StandardError.ReadToEnd();
-                                p.WaitForExit(15000);
-                                if (p.ExitCode != 0 || !File.Exists(dstAbs))
+                                // Read stderr asynchronously: a blocking ReadToEnd() would
+                                // wait for the process to exit and void the timeout, and
+                                // ExitCode throws if the process is still running.
+                                var errTask = p.StandardError.ReadToEndAsync();
+                                bool exited = p.WaitForExit(15000);
+                                if (!exited)
+                                {
+                                    try { p.Kill(); } catch (System.Exception) { }
+                                }
+                                string err = exited ? errTask.Result : "timed out after 15 s";
+                                if (!exited || p.ExitCode != 0 || !File.Exists(dstAbs))
                                 {
                                     copyPath = null;
                                     Debug.LogError($"[SampleThumbnailsAuthor] dwebp failed for '{srcPath}': {err}");
