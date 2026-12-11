@@ -35,7 +35,7 @@ from rcl_interfaces.msg import Parameter, ParameterType, ParameterValue
 
 # scaler_core lives next to this file; realpath so it resolves from the symlinked install too.
 sys.path.insert(0, os.path.dirname(os.path.realpath(__file__)))
-from scaler_core import should_send  # noqa: E402
+from scaler_core import manual_stop_needed, should_send  # noqa: E402
 
 
 class DistanceSpeedScaler(Node):
@@ -100,6 +100,11 @@ class DistanceSpeedScaler(Node):
         self._resume_cli = self.create_client(Trigger, f'/{pb}/resume')
         self._start_cli = self.create_client(Trigger, f'/{pb}/start')
         self._home_cli = self.create_client(Trigger, f'/{pb}/home')
+        # MANUAL + headset off: abort whatever trajectory the relay is replaying
+        # (Home, a confirmed preview) - the playback pause alone does not reach those.
+        self._relay_stop_cli = self.create_client(
+            Trigger, f"/{self.get_parameter('relay_node').value}/jtc_relay/stop_now")
+        self._prev_stale = None
         # Quest "Home" button (singularity rescue): drive the robot to the home pose.
         self.create_subscription(Bool, '/quest/go_home', self._on_go_home, 10)
         self.create_subscription(Float32, '/quest/max_speed', self._on_max_speed, 10)
@@ -223,6 +228,10 @@ class DistanceSpeedScaler(Node):
 
         self._publish_state(enabled, override, stale, raw)
 
+        if manual_stop_needed(enabled, override, stale, self._prev_stale):
+            self._manual_stop()
+        self._prev_stale = stale
+
         if not enabled:
             now = time.monotonic()
             if now - self._log_t > 2.0:
@@ -271,6 +280,21 @@ class DistanceSpeedScaler(Node):
         if self._set_live_speed(v):
             self._last_sent = v
             self._last_send_t = now
+
+    def _manual_stop(self) -> None:
+        # In MANUAL this node does not drive live_speed, and the playback is already
+        # paused, so a Home or confirmed preview move would run on with the headset off.
+        sent = []
+        if self._relay_stop_cli.service_is_ready():
+            self._relay_stop_cli.call_async(Trigger.Request())
+            sent.append('relay stop_now')
+        if self._pause_cli.service_is_ready():
+            self._pause_cli.call_async(Trigger.Request())   # cancels a Home goal
+            sent.append('playback pause')
+        if self._set_live_speed(0.0):
+            sent.append('live_speed 0')
+        self.get_logger().warn(
+            f"STOP - MANUELL und keine Distanz (Brille ab?) -> {', '.join(sent) or 'nichts erreichbar!'}")
 
     def _set_live_speed(self, v: float) -> bool:
         if not self.param_cli.service_is_ready():
