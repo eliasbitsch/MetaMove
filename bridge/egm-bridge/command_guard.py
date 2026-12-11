@@ -69,3 +69,26 @@ class CommandGuard:
         self.last_trip = reason
         return reason if was else None
 
+
+class EgmSourceFilter:
+    """Only the robot controller may feed the bridge. EGM is plain UDP on 6511: any
+    host on the LAN could otherwise inject EgmRobot packets, which become
+    /joint_states (MoveIt plans from them) and the pose the guard compares against.
+    Pins ``robot_ip`` if given, else the first sender (ip and port)."""
+
+    def __init__(self, robot_ip: str = "") -> None:
+        self.robot_ip = robot_ip
+        self.source: tuple[str, int] | None = None
+        self.rejected = 0
+
+    def accept(self, addr: tuple[str, int]) -> bool:
+        if self.robot_ip and addr[0] != self.robot_ip:
+            self.rejected += 1
+            return False
+        if self.source is None:
+            self.source = (addr[0], addr[1])
+            return True
+        if (addr[0], addr[1]) != self.source:
+            self.rejected += 1
+            return False
+        return True

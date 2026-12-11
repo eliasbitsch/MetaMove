@@ -1,4 +1,4 @@
-from command_guard import CommandGuard, RAPID_RUNNING, MOTORS_ON
+from command_guard import CommandGuard, EgmSourceFilter, RAPID_RUNNING, MOTORS_ON
 
 RUN, ON, STOPPED, OFF, UNDEF = RAPID_RUNNING, MOTORS_ON, 1, 2, 0
 HOME = [0, 0, 0, 0, 90, 0]
@@ -105,3 +105,17 @@ def test_command_gap_then_fresh_plan_rearms():
     out, _ = g.decide(RUN, ON, HOME, near(0.5))
     assert g.armed and out == near(0.5)
 
+
+def test_source_filter_pins_first_sender():
+    f = EgmSourceFilter()
+    assert f.accept(("192.168.125.1", 6511))
+    assert not f.accept(("192.168.125.66", 6511))   # anyone else on the LAN
+    assert not f.accept(("192.168.125.1", 7000))    # other port on the controller
+    assert f.accept(("192.168.125.1", 6511))
+
+
+def test_source_filter_with_fixed_robot_ip():
+    f = EgmSourceFilter("192.168.125.1")
+    assert not f.accept(("192.168.125.66", 6511))   # even as the first packet
+    assert f.accept(("192.168.125.1", 6511))
+    assert f.rejected == 1
