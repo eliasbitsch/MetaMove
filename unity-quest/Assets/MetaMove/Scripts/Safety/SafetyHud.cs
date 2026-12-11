@@ -75,6 +75,15 @@ namespace MetaMove.Safety
         public string speedTopic = "/robot/speed_factor";
         [Range(5f, 60f)] public float publishHz = 20f;
         public float connectedTimeout = 2f;
+        [Tooltip("Withhold the distance while the headset is not worn, head tracking is lost or the app is not focused, so the ROS scaler stops the robot. Off only for bench tests without a headset runtime.")]
+        public bool requireUserPresence = true;
+
+        bool _hasFocus = true;
+        bool _appPaused;
+        bool _lastAllow = true;
+
+        void OnApplicationFocus(bool focus) => _hasFocus = focus;
+        void OnApplicationPause(bool paused) => _appPaused = paused;
 
         RectTransform _barFill;
         RectTransform _barMax;
@@ -234,6 +243,22 @@ namespace MetaMove.Safety
 
             // --- publish distance (ROS mode only) ---
             if (!useRos || !_registered || dist < 0f) return;
+            // A headset lying on the table still has a (frozen or wrong) head pose and
+            // the app may keep running for a while: that distance must not keep the
+            // robot going. No reading -> the scaler's stale timeout stops the robot.
+            bool allow = DistancePublishGate.Allow(
+                OVRPlugin.initialized && OVRManager.isHmdPresent,
+                OVRPlugin.userPresent,
+                OVRPlugin.GetNodePositionTracked(OVRPlugin.Node.Head),
+                Application.isEditor || (_hasFocus && !_appPaused),
+                requireUserPresence);
+            if (allow != _lastAllow)
+            {
+                _lastAllow = allow;
+                Debug.Log(allow ? "[SafetyHud] headset worn + tracked - distance published again"
+                                : "[SafetyHud] headset off / tracking lost / app not focused - distance withheld, robot stops");
+            }
+            if (!allow) return;
             float dt = 1f / Mathf.Max(1f, publishHz);
             if (Time.unscaledTime - _lastPublish < dt) return;
             _ros.Publish(distanceTopic, new Float32Msg(dist));
@@ -319,4 +344,18 @@ namespace MetaMove.Safety
         }
     }
 
+    // Pure decision whether the headset distance may be published (tested outside Unity).
+    public static class DistancePublishGate
+    {
+        // runtimeReady: an OVR runtime that can tell presence/tracking (false in the
+        // Editor without Link - there is nobody wearing anything to judge).
+        public static bool Allow(bool runtimeReady, bool userPresent, bool headTracked,
+                                 bool appActive, bool requirePresence = true)
+        {
+            if (!requirePresence) return true;
+            if (!appActive) return false;
+            if (!runtimeReady) return true;
+            return userPresent && headTracked;
+        }
+    }
 }
