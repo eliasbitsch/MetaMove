@@ -46,6 +46,11 @@ namespace MetaMove.Sandbox
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.AfterSceneLoad)]
         static void Bootstrap()
         {
+            // Only for the Meta samples build (entry scene lives under "Example Scenes").
+            // Without this guard the component also boots in the MetaMove robot app and
+            // scans every GameObject once per second for tiles that never exist there.
+            var entry = SceneManager.GetActiveScene().path;
+            if (string.IsNullOrEmpty(entry) || !entry.Contains("/Example Scenes/")) return;
             var go = new GameObject("[MetaTileDiagnostic]");
             go.AddComponent<MetaTileDiagnostic>();
             DontDestroyOnLoad(go);
