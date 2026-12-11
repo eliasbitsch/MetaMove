@@ -38,7 +38,8 @@ from sensor_msgs.msg import JointState
 from std_msgs.msg import Float32, Float64MultiArray, String
 
 sys.path.insert(0, os.path.dirname(os.path.realpath(__file__)))
-from preview_core import clamp_to_box, inside_box, max_joint_jump, relative_target  # noqa: E402
+from preview_core import (clamp_to_box, execution_abort_reason, inside_box,  # noqa: E402
+                          max_joint_jump, relative_target)
 from tcp_fk import tcp_position  # noqa: E402
 
 J = ['joint_1', 'joint_2', 'joint_3', 'joint_4', 'joint_5', 'joint_6']
@@ -64,6 +65,9 @@ class PreviewConfirm(Node):
         self._target = None        # clamped target pose (p, q)
         self._preview_q: list[float] | None = None
         self._busy = False         # executing
+        self._stale = True         # scaler: no fresh headset distance
+        self._scaler_t = 0.0       # monotonic time of the last /robot/scaler_state
+        self._reset_req = False    # "reset" arrived while executing
         self._ik_in_flight = False
         self._state = {'state': 'idle', 'msg': ''}
         # Reentrant everywhere: callbacks wait on service futures (FK at grab start), which
@@ -97,7 +101,10 @@ class PreviewConfirm(Node):
             pass
 
     def _on_scaler(self, m: String) -> None:
-        manual = json.loads(m.data).get('mode') == 'MANUAL'
+        st = json.loads(m.data)
+        manual = st.get('mode') == 'MANUAL'
+        self._stale = bool(st.get('stale', True))
+        self._scaler_t = time.monotonic()
         if manual != self._manual:
             self._manual = manual
             self._reset('entered MANUAL' if manual else 'left MANUAL')
@@ -126,8 +133,14 @@ class PreviewConfirm(Node):
     def _on_cmd(self, m: String) -> None:
         cmd = m.data.strip().lower()
         if cmd == 'reset':
-            self._reset('reset')
+            if self._busy:
+                self._reset_req = True     # _confirm cancels the move, then resets
+            else:
+                self._reset('reset')
         elif cmd == 'confirm' and not self._busy:
+            # Set here, not in the thread: two quick "confirm"s must not start two moves.
+            self._busy = True
+            self._reset_req = False
             threading.Thread(target=self._confirm, daemon=True).start()
 
     # --- preview ---------------------------------------------------------------
@@ -181,8 +194,8 @@ class PreviewConfirm(Node):
     def _confirm(self) -> None:
         if self._target is None or self._joints is None or self._box is None:
             self._set_state('rejected', 'nothing to confirm - grab the handle first')
+            self._busy = False
             return
-        self._busy = True
         try:
             self._set_state('executing', 'planning a straight line')
             fk = self._wait(self._fk.call_async(self._fk_req(self._joints)))
@@ -218,13 +231,36 @@ class PreviewConfirm(Node):
                 return
             if not start_inside:
                 self.get_logger().warn('robot starts outside the working area - only the target is checked')
+            why = self._abort_reason()
+            if why:
+                self._set_state('rejected', f'not moving: {why}')
+                return
             self._set_live_speed(self._max_speed)
             self._set_state('executing', f'moving ({len(pts)} pts, {self._max_speed:.0%})')
-            gh = self._wait(self._exec.send_goal_async(ExecuteTrajectory.Goal(trajectory=res.solution)))
+            send = self._exec.send_goal_async(ExecuteTrajectory.Goal(trajectory=res.solution))
+            gh = self._wait(send)
+            if gh is None:
+                # Accepted late is still a move nobody watches: cancel it when it shows up.
+                send.add_done_callback(lambda f: f.result() and f.result().accepted
+                                       and f.result().cancel_goal_async())
             if gh is None or not gh.accepted:
                 self._set_state('rejected', 'execution not accepted')
                 return
-            r = self._wait(gh.get_result_async(), timeout=300.0)
+            result = gh.get_result_async()
+            t0 = time.monotonic()
+            why = None
+            while not result.done():
+                why = self._abort_reason() or ('timeout' if time.monotonic() - t0 > 300.0 else None)
+                if why:
+                    gh.cancel_goal_async()
+                    break
+                time.sleep(0.05)
+            if why:
+                self._set_state('rejected', f'stopped: {why}')
+                if self._reset_req:
+                    self._reset_grab()
+                return
+            r = result.result()
             code = r.result.error_code.val if r is not None else -1
             if code == 1:
                 self._set_state('done', 'robot at the previewed pose')
@@ -235,6 +271,10 @@ class PreviewConfirm(Node):
             self._busy = False
 
     # --- helpers -------------------------------------------------------------------
+    def _abort_reason(self) -> str | None:
+        return execution_abort_reason(self._manual, self._stale,
+                                      time.monotonic() - self._scaler_t, self._reset_req)
+
     def _real_tcp_pose(self):
         if self._joints is None or not self._fk.service_is_ready():
             return None
