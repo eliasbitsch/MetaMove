@@ -4,10 +4,10 @@ This repository is public. No credential belongs in a tracked file.
 
 ## Meta AI Agent Bridge (`DevAgentSettings.asset`)
 
-`accessToken` in `unity-quest/Assets/Resources/DevAgentSettings.asset` stays empty. There is nothing to
-fill in: the Meta XR SDK creates the token itself on first use, keeps it in the EditorPrefs of your user and
-only inserts it while building. If a build is interrupted, the value can remain in the file; discard it with
-`git checkout -- unity-quest/Assets/Resources/DevAgentSettings.asset`.
+`unity-quest/Assets/Resources/DevAgentSettings.asset` is git-ignored. The Meta XR SDK creates the file
+when the Editor opens the project and writes the access token of this computer into it, on every start. There is
+nothing to fill in. In a fresh clone the AI Assistant panel of the Immersive Debugger is off; switch it on under
+Project Settings > Meta XR > Immersive Debugger.
 
 ## Your own values
 
