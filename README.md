@@ -167,6 +167,8 @@ git lfs pull        # fetch large media if git-lfs didn't pull them on clone
 
 This assumes the lab network is `192.168.125.0/24` with the GoFa controller at `192.168.125.1` and a workstation reachable on `192.168.125.99`.
 
+This repository is public: credentials stay on your machine, see [docs/local-secrets.md](docs/local-secrets.md).
+
 ### 1. ROS stack (Linux / WSL)
 
 ```bash
