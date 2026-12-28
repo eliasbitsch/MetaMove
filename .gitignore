@@ -113,3 +113,6 @@ tools/platform-tools/
 
 # Meta XR Operator installs project skills here (tooling, not project code)
 unity-quest/.claude/
+
+# Credentials stay local, see docs/local-secrets.md
+unity-quest/Assets/Resources/DevAgentSettings.asset*
