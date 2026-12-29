@@ -1,0 +1,27 @@
+name: End-to-end
+
+# The whole ROS chain against a simulated controller and headset. Builds the ROS image, so it
+# only runs when that part changes.
+on:
+  pull_request:
+    paths: ["ros2/**", "bridge/**", ".github/workflows/e2e.yml"]
+  push:
+    branches: [main]
+    paths: ["ros2/**", "bridge/**"]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  e2e:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    env:
+      COMPOSE_FILE: ros2/docker/docker-compose.yml
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - run: docker compose build ros2
+      - run: docker compose run --rm -T -v "$PWD":/repo ros2 bash /repo/ros2/test/e2e/run.sh
