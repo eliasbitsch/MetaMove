@@ -53,7 +53,7 @@ def decide(egm: dict | None, egm_age: float | None,
     if manual:
         if egm.get("cmd_fresh") and egm.get("armed"):
             return _res(True, "ok", "MANUAL - following your grab")
-        return _res(False, "info", "MANUAL - waiting for a grab", "grab the ball at the tool to move the robot")
+        return _res(False, "info", "MANUAL - waiting for a grab", "grab the ghost robot, then press OK")
 
     pb = playback.get("state")
     if pb == "stopped":

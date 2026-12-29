@@ -212,6 +212,9 @@ class DppPlayback(Node):
 
     def _svc_start(self, _req, resp):
         # Fresh start (headset "Automatik", console Start): HOME first, then wp 1.
+        # A Home that has not begun yet is dropped - the start drives HOME anyway, and
+        # the pending one would leave the path paused at HOME.
+        self._go_home = False
         self._restart = True
         self._stop = False
         self._paused = False
@@ -424,7 +427,6 @@ class DppPlayback(Node):
                 # The home request itself bumped the generation; only a later
                 # pause/stop/home may cancel this move.
                 gen = self._cancel_gen
-                self._paused = True
                 self.get_logger().info('HOME — fahre zu [0,0,0,0,90,0] und bleibe stehen')
                 self._state, self._wp_name = 'homing', 'HOME'
                 self._execute_one({'name': 'HOME',

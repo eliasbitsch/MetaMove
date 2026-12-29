@@ -32,3 +32,11 @@ def test_auto_or_override_or_fresh_does_not_stop():
     assert not manual_stop_needed(True, False, True, False)
     assert not manual_stop_needed(False, True, True, False)
     assert not manual_stop_needed(False, False, False, True)
+
+
+def test_unchanged_value_is_repeated():
+    """A restarted relay comes back with live_speed 0 (robot_profile.yaml) - and one
+    that missed the freeze would keep moving."""
+    assert not should_send(0.5, 0.5, 0.01, since_sent_s=0.4)
+    assert should_send(0.5, 0.5, 0.01, since_sent_s=0.5)
+    assert should_send(0.0, 0.0, 0.01, since_sent_s=0.6)

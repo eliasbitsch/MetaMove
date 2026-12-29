@@ -74,21 +74,27 @@ class EgmSourceFilter:
     """Only the robot controller may feed the bridge. EGM is plain UDP on 6511: any
     host on the LAN could otherwise inject EgmRobot packets, which become
     /joint_states (MoveIt plans from them) and the pose the guard compares against.
-    Pins ``robot_ip`` if given, else the first sender (ip and port)."""
+    Pins ``robot_ip`` if given, else the first sender (ip and port). The controller may
+    come back on another source port after a RAPID or controller restart: the same
+    address is accepted again once the pinned port has been silent for ``repin_s``."""
 
-    def __init__(self, robot_ip: str = "") -> None:
+    def __init__(self, robot_ip: str = "", repin_s: float = 1.0) -> None:
         self.robot_ip = robot_ip
+        self.repin_s = repin_s
+        self.last_ok = 0.0
         self.source: tuple[str, int] | None = None
         self.rejected = 0
 
-    def accept(self, addr: tuple[str, int]) -> bool:
+    def accept(self, addr: tuple[str, int], now: float) -> bool:
         if self.robot_ip and addr[0] != self.robot_ip:
             self.rejected += 1
             return False
         if self.source is None:
             self.source = (addr[0], addr[1])
-            return True
-        if (addr[0], addr[1]) != self.source:
-            self.rejected += 1
-            return False
+        elif (addr[0], addr[1]) != self.source:
+            if addr[0] != self.source[0] or now - self.last_ok < self.repin_s:
+                self.rejected += 1
+                return False
+            self.source = (addr[0], addr[1])
+        self.last_ok = now
         return True

@@ -45,3 +45,10 @@ def test_stretching_time_scales_speed_down():
     fast = peak_tcp_speed([(0.0, q0), (1.0, q1)])
     slow = peak_tcp_speed([(0.0, q0), (2.0, q1)])
     assert abs(fast / slow - 2.0) < 0.05
+
+
+def test_short_last_interval_counts():
+    """Slow, then a fast final 2 ms - shorter than the sampling step."""
+    a, b, c = [0.0] * 6, [0.01] + [0.0] * 5, [0.03] + [0.0] * 5
+    fast = peak_tcp_speed([(0.0, b), (0.002, c)], dt=0.0005)
+    assert peak_tcp_speed([(0.0, a), (1.0, b), (1.002, c)]) > 0.9 * fast

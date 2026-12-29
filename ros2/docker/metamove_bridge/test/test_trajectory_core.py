@@ -57,3 +57,14 @@ def test_interpolates_and_holds_the_end():
     assert q[0] == pytest.approx(0.2)
     q, _ = interpolate(keys, 5.0, ki)
     assert q[0] == pytest.approx(0.4)
+
+
+def test_jump_in_zero_time_is_rejected():
+    with pytest.raises(TrajectoryRejected):
+        prepare_keys([(0.0, HOME), (0.0, shifted(0.5))], HOME, TOL)
+    with pytest.raises(TrajectoryRejected):
+        prepare_keys([(0.0, HOME), (1.0, shifted(0.1)), (1.0, shifted(0.5))], HOME, TOL)
+
+
+def test_repeated_point_is_fine():
+    assert len(prepare_keys([(0.0, HOME), (0.0, HOME), (1.0, shifted(0.1))], HOME, TOL)) == 3

@@ -18,6 +18,8 @@ def prepare_keys(raw: Keys, current: list[float] | None, start_tol_rad: float) -
     * a first point at t > 0 means "get there by t" (JointTrajectoryController
       semantics): the current pose is prepended at t = 0, so the replay
       interpolates from the robot instead of extrapolating backwards;
+    * two points at the same time must be the same pose, and the trajectory must take
+      time: a move in zero time would go out as one step, past the TCP-speed cap;
     * a first point at t = 0 must be the current pose (within start_tol_rad):
       otherwise the first command would be a jump. start_tol_rad <= 0 = off.
     """
@@ -38,6 +40,9 @@ def prepare_keys(raw: Keys, current: list[float] | None, start_tol_rad: float) -
         if dev > start_tol_rad:
             raise TrajectoryRejected(
                 f'trajectory starts {math.degrees(dev):.1f} deg away from the robot')
+    for (t0, q0), (t1, q1) in zip(keys, keys[1:]):
+        if t1 - t0 < 1e-6 and max(abs(a - b) for a, b in zip(q0, q1)) > 1e-4:
+            raise TrajectoryRejected(f'trajectory jumps in zero time at t = {t0:.3f} s')
     return keys
 
 

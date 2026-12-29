@@ -75,7 +75,9 @@ class RwsClient:
         return r.json() if r.content else {}
 
     def post(self, path: str, data: dict[str, str] | None = None) -> None:
-        r = self.session.post(self.base + path, data=data or {}, timeout=2.0)
+        # RWS 2.0 answers 406/415 without the version in the content type.
+        r = self.session.post(self.base + path, data=data or {}, timeout=2.0,
+                              headers={'Content-Type': 'application/x-www-form-urlencoded;v=2.0'})
         r.raise_for_status()
 
     def set_rapid_var(self, task: str, module: str, name: str, value: str) -> None:
@@ -332,8 +334,7 @@ class MetaMoveBridge(Node):
 
     def _srv_abort(self, _req, resp):
         try:
-            self.rws.set_rapid_var(self.rapid_task, self.rapid_module, 'demoAbort', 'TRUE')
-            self.rws.post('/rw/rapid/execution/stop', {'stopmode': 'stop'})
+            self.rws.post('/rw/rapid/execution/stop', {'stopmode': 'stop', 'usetsp': 'normal'})
             return self._ok(resp, 'aborted')
         except Exception as e:
             return self._fail(resp, e)

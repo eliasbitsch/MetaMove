@@ -1,6 +1,6 @@
 import math
 
-from preview_core import (clamp_to_box, execution_abort_reason, inside_box, pose_is_valid,
+from preview_core import (clamp_to_box, execution_abort_reason, inside_box, ordered_joints, pose_is_valid,
                           q_angle_deg, relative_target)
 
 I = (0.0, 0.0, 0.0, 1.0)
@@ -74,3 +74,11 @@ def test_nan_is_not_clamped_away():
     """Why the relay checks before clamping: NaN survives the box clamp."""
     c, _ = clamp_to_box((float('nan'), 0.0, 0.6), (-1, -1, 0), (1, 1, 1))
     assert math.isnan(c[0])
+
+
+def test_joints_are_reordered_and_incomplete_messages_dropped():
+    want = ['joint_1', 'joint_2']
+    assert ordered_joints(['joint_2', 'gripper', 'joint_1'], [2.0, 9.0, 1.0], want) == [1.0, 2.0]
+    assert ordered_joints(['joint_1'], [1.0], want) is None
+    assert ordered_joints(['joint_1', 'joint_2'], [1.0], want) is None
+    assert ordered_joints(want, [1.0, math.nan], want) is None

@@ -39,7 +39,8 @@ from std_msgs.msg import Float32, Float64MultiArray, String
 
 sys.path.insert(0, os.path.dirname(os.path.realpath(__file__)))
 from preview_core import (clamp_to_box, execution_abort_reason, inside_box,  # noqa: E402
-                          max_joint_jump, pose_is_valid, relative_target)
+                          max_joint_jump, ordered_joints, pose_is_valid, relative_target)
+from single_flight import SingleFlight  # noqa: E402
 from tcp_fk import tcp_position  # noqa: E402
 
 J = ['joint_1', 'joint_2', 'joint_3', 'joint_4', 'joint_5', 'joint_6']
@@ -68,7 +69,8 @@ class PreviewConfirm(Node):
         self._stale = True         # scaler: no fresh headset distance
         self._scaler_t = 0.0       # monotonic time of the last /robot/scaler_state
         self._reset_req = False    # "reset" arrived while executing
-        self._ik_in_flight = False
+        # Expires, so a move_group restart cannot freeze the ghost for good.
+        self._ik_flight = SingleFlight(timeout_s=1.0)
         self._state = {'state': 'idle', 'msg': ''}
         # Reentrant everywhere: callbacks wait on service futures (FK at grab start), which
         # the executor must be free to complete meanwhile.
@@ -95,10 +97,9 @@ class PreviewConfirm(Node):
 
     # --- inputs --------------------------------------------------------------
     def _on_js(self, m: JointState) -> None:
-        try:
-            self._joints = [m.position[list(m.name).index(n)] for n in J]
-        except ValueError:
-            pass
+        q = ordered_joints(m.name, m.position, J)
+        if q is not None:
+            self._joints = q
 
     def _on_scaler(self, m: String) -> None:
         st = json.loads(m.data)
@@ -148,7 +149,7 @@ class PreviewConfirm(Node):
 
     # --- preview ---------------------------------------------------------------
     def _tick(self) -> None:
-        if not self._manual or self._busy or self._ik_in_flight:
+        if not self._manual or self._busy:
             return
         if self._box is None:
             self.get_logger().warn('no /robot/safety_box yet - preview waits for it', throttle_duration_sec=5.0)
@@ -174,11 +175,16 @@ class PreviewConfirm(Node):
         req.ik_request.avoid_collisions = True
         req.ik_request.timeout.nanosec = 50_000_000
         req.ik_request.robot_state = RobotState(joint_state=JointState(name=J, position=list(seed)))
-        self._ik_in_flight = True
-        self._ik.call_async(req).add_done_callback(lambda f: self._on_ik(f, (p, q), clamped, seed))
+        token = self._ik_flight.begin(time.monotonic())
+        if token is None:
+            return
+        self._ik.call_async(req).add_done_callback(lambda f: self._on_ik(f, (p, q), clamped, seed, token))
 
-    def _on_ik(self, fut, pose, clamped: bool, seed: list[float]) -> None:
-        self._ik_in_flight = False
+    def _on_ik(self, fut, pose, clamped: bool, seed: list[float], token: int) -> None:
+        # Ignored after a reset or once a move runs: a late answer would bring back a
+        # target the user has dropped, and the next OK would drive there.
+        if not self._ik_flight.finish(token) or self._busy:
+            return
         res = fut.result()
         if res is None or res.error_code.val != 1:
             self._set_state('unreachable', 'no IK solution there - move the handle back')
@@ -313,6 +319,7 @@ class PreviewConfirm(Node):
         return fut.result()
 
     def _reset_grab(self) -> None:
+        self._ik_flight.cancel()
         with self._lock:
             self._h0 = self._t0 = self._handle = self._target = None
             self._preview_q = None

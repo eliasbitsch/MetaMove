@@ -38,7 +38,8 @@ import sys
 
 # preview_core lives next to this file; realpath so it resolves from the symlinked install too.
 sys.path.insert(0, os.path.dirname(os.path.realpath(__file__)))
-from preview_core import pose_is_valid  # noqa: E402
+from preview_core import ordered_joints, pose_is_valid  # noqa: E402
+from single_flight import SingleFlight  # noqa: E402
 
 
 JOINT_NAMES = ['joint_1', 'joint_2', 'joint_3', 'joint_4', 'joint_5', 'joint_6']
@@ -75,7 +76,8 @@ class MoveItIkRelay(Node):
         self._last_cmd: list[float] | None = None
         self._active = False
         self._tick_dt = 1.0 / 50.0
-        self._in_flight = False
+        # One IK + FK round at a time; expires so a move_group restart cannot block MANUAL.
+        self._flight = SingleFlight(timeout_s=1.0)
 
         # Match MoveIt's standard sensor_data QoS for /joint_states.
         self.create_subscription(JointState, '/joint_states',
@@ -115,12 +117,12 @@ class MoveItIkRelay(Node):
 
     def _on_joint_state(self, msg: JointState) -> None:
         # Cache latest joint positions for IK seed + slew base.
-        for i, name in enumerate(msg.name):
-            if name in JOINT_NAMES:
-                idx = JOINT_NAMES.index(name)
-                # msg.position follows msg.name (i), not our JOINT_NAMES order (idx).
-                if i < len(msg.position):
-                    self._latest_state[idx] = msg.position[i]
+        # A message without all six joints must not refresh the timestamp: the pose
+        # would count as measured although it is still the default.
+        q = ordered_joints(msg.name, msg.position, JOINT_NAMES)
+        if q is None:
+            return
+        self._latest_state = q
         self._joint_state_time = self.get_clock().now().nanoseconds * 1e-9
 
     def _on_target(self, msg: PoseStamped) -> None:
@@ -152,7 +154,8 @@ class MoveItIkRelay(Node):
             self._active = False
             self._last_cmd = None
             return
-        if self._in_flight:
+        token = self._flight.begin(now)
+        if token is None:
             return
 
         req = GetPositionIK.Request()
@@ -169,9 +172,8 @@ class MoveItIkRelay(Node):
         seed.joint_state.position = list(self._latest_state)
         req.ik_request.robot_state = seed
 
-        self._in_flight = True
         future = self.ik_cli.call_async(req)
-        future.add_done_callback(self._on_ik_response)
+        future.add_done_callback(lambda f: self._on_ik_response(f, token))
 
     def _publish_box(self) -> None:
         if not self.get_parameter('safety_box_enabled').value:
@@ -202,15 +204,17 @@ class MoveItIkRelay(Node):
         out.pose.position.x, out.pose.position.y, out.pose.position.z = c
         return out
 
-    def _on_ik_response(self, future) -> None:
+    def _on_ik_response(self, future, token: int) -> None:
+        if not self._flight.is_current(token):
+            return  # answer to an expired request
         try:
             resp = future.result()
         except Exception as e:
             self.get_logger().warn(f'IK call failed: {e}')
-            self._in_flight = False
+            self._flight.finish(token)
             return
         if resp.error_code.val != 1:  # SUCCESS
-            self._in_flight = False
+            self._flight.finish(token)
             return  # silent — happens normally near singularities / out of reach
         sol = resp.solution.joint_state
         target = [0.0] * 6
@@ -223,7 +227,7 @@ class MoveItIkRelay(Node):
         # Re-check freshness: the target may have gone stale during the async IK call.
         now = self.get_clock().now().nanoseconds * 1e-9
         if (now - self._target_time) >= float(self.get_parameter('target_timeout').value):
-            self._in_flight = False
+            self._flight.finish(token)
             return
 
         # Seed the slew from the ACTUAL robot pose on (re)activation, so switching
@@ -241,7 +245,7 @@ class MoveItIkRelay(Node):
             d = max(-step, min(step, target[i] - self._last_cmd[i]))
             cmd.append(self._last_cmd[i] + d)
         if not self.get_parameter('safety_box_enabled').value:
-            self._in_flight = False
+            self._flight.finish(token)
             self._last_cmd = cmd
             self._publish(cmd)
             return
@@ -252,15 +256,15 @@ class MoveItIkRelay(Node):
         fk.fk_link_names = ['tool0']
         fk.robot_state.joint_state = JointState(name=list(JOINT_NAMES), position=list(cmd))
         if not self.fk_cli.service_is_ready():
-            # A call to a missing service never completes and would leave _in_flight
-            # set for good (MANUAL dead until restart). Drop this step and hold.
-            self._in_flight = False
+            # Without the check there is no proof the step is safe: drop it and hold.
+            self._flight.finish(token)
             self.get_logger().warn('/compute_fk not ready - command dropped', throttle_duration_sec=1.0)
             return
-        self.fk_cli.call_async(fk).add_done_callback(lambda f, c=cmd: self._on_fk_check(f, c))
+        self.fk_cli.call_async(fk).add_done_callback(lambda f, c=cmd: self._on_fk_check(f, c, token))
 
-    def _on_fk_check(self, future, cmd: list[float]) -> None:
-        self._in_flight = False
+    def _on_fk_check(self, future, cmd: list[float], token: int) -> None:
+        if not self._flight.finish(token):
+            return
         try:
             p = future.result().pose_stamped[0].pose.position
         except Exception as e:  # no FK answer = no proof it is safe

@@ -88,6 +88,14 @@ def execution_abort_reason(manual: bool, stale: bool, scaler_age_s: float,
     return None
 
 
+def ordered_joints(names, positions, wanted: list[str]) -> list[float] | None:
+    """Positions in the order of ``wanted``, or None if a joint is missing or not finite."""
+    found = {n: p for n, p in zip(names, positions)}
+    if any(n not in found or not math.isfinite(found[n]) for n in wanted):
+        return None
+    return [float(found[n]) for n in wanted]
+
+
 def pose_is_valid(p: Vec, q: Quat) -> bool:
     """Finite position and a usable (non-zero, finite) quaternion. NaN slips through
     min/max clamping (min(max(nan, lo), hi) is nan), so it is checked up front."""

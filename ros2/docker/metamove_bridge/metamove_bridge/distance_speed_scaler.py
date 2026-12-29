@@ -102,8 +102,8 @@ class DistanceSpeedScaler(Node):
         self._home_cli = self.create_client(Trigger, f'/{pb}/home')
         # MANUAL + headset off: abort whatever trajectory the relay is replaying
         # (Home, a confirmed preview) - the playback pause alone does not reach those.
-        self._relay_stop_cli = self.create_client(
-            Trigger, f"/{self.get_parameter('relay_node').value}/jtc_relay/stop_now")
+        # jtc_servo_relay offers it relative to its namespace, not below its node name.
+        self._relay_stop_cli = self.create_client(Trigger, '/jtc_relay/stop_now')
         self._prev_stale = None
         # Quest "Home" button (singularity rescue): drive the robot to the home pose.
         self.create_subscription(Bool, '/quest/go_home', self._on_go_home, 10)
@@ -275,7 +275,8 @@ class DistanceSpeedScaler(Node):
 
         if (now - self._last_send_t) < 1.0 / float(self.get_parameter('max_rate_hz').value):
             return
-        if not should_send(v, self._last_sent, float(self.get_parameter('min_delta').value)):
+        if not should_send(v, self._last_sent, float(self.get_parameter('min_delta').value),
+                           now - self._last_send_t):
             return
         if self._set_live_speed(v):
             self._last_sent = v

@@ -50,16 +50,19 @@ def peak_tcp_speed(keys: list[tuple[float, list[float]]], dt: float = 0.004) -> 
     linearly interpolated in joint space - the way jtc_servo_relay replays it."""
     if len(keys) < 2 or keys[-1][0] <= 0:
         return 0.0
-    peak, prev, k, t = 0.0, None, 0, 0.0
+    peak, prev, prev_t, k = 0.0, None, 0.0, 0
     end = keys[-1][0]
-    while t <= end + 1e-9:
+    # The last sample sits exactly on the end, so a short final interval counts too.
+    times = [i * dt for i in range(int(end / dt) + 1)]
+    if end - times[-1] > 1e-9:
+        times.append(end)
+    for t in times:
         while k + 1 < len(keys) - 1 and keys[k + 1][0] <= t:
             k += 1
         (t0, q0), (t1, q1) = keys[k], keys[k + 1]
         a = 0.0 if t1 <= t0 else min(1.0, max(0.0, (t - t0) / (t1 - t0)))
         p = tcp_position([x0 + a * (x1 - x0) for x0, x1 in zip(q0, q1)])
         if prev is not None:
-            peak = max(peak, float(np.linalg.norm(p - prev)) / dt)
-        prev = p
-        t += dt
+            peak = max(peak, float(np.linalg.norm(p - prev)) / (t - prev_t))
+        prev, prev_t = p, t
     return peak

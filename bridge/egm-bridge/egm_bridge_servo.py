@@ -91,6 +91,7 @@ def joint_state_publisher(ros: roslibpy.Ros, hz: float = 50.0) -> None:
 
 
 def main() -> int:
+    global last_feedback_deg
     ap = argparse.ArgumentParser()
     ap.add_argument("--host", default="0.0.0.0")
     ap.add_argument("--port", type=int, default=6511)
@@ -182,15 +183,23 @@ def main() -> int:
             try:
                 data, addr = sock.recvfrom(4096)
             except socket.timeout:
-                # No EGM traffic for 1 s (RAPID not in MetaJointMain / EGM not active):
-                # still report, so robot_status says "no EGM packets" and not "bridge down".
+                data, addr = b"", None
+            t_recv = time.monotonic()
+            accepted = addr is not None and source.accept(addr, t_recv)
+            if not accepted and t_recv - max(source.last_ok, last_status) >= 1.0:
+                # No EGM traffic from the robot for 1 s (RAPID not in MetaJointMain / EGM
+                # not active), even if someone else keeps sending: still report, so
+                # robot_status says "no EGM packets" and not "bridge down".
+                last_status = t_recv
                 guard.armed = False
+                with state_lock:
+                    last_feedback_deg = None   # /joint_states must not repeat an old pose
                 status_pub.publish(roslibpy.Message({"data": json.dumps({
                     "rapid": 0, "motors": 0, "armed": False, "cmd_fresh": False, "rx_hz": 0.0,
                 })}))
+            if addr is None:
                 continue
-            t_recv = time.monotonic()
-            if not source.accept(addr):
+            if not accepted:
                 # Not our controller: never let it into /joint_states or the guard,
                 # and never answer it with a command.
                 if source.rejected in (1, 10) or source.rejected % 1000 == 0:
@@ -214,7 +223,6 @@ def main() -> int:
                 joints_deg = list(robot.feedBack.joints.joints)
 
             with state_lock:
-                global last_feedback_deg
                 if joints_deg:
                     last_feedback_deg = joints_deg
                 # decide target: recent servo cmd, else echo current feedback -
