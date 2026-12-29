@@ -14,6 +14,9 @@ along a taught path, it slows down as you walk up and stops before you reach it.
 > [!WARNING]
 > Research software. The distance-based speed scaling is **not** a certified safety function and does not replace a risk
 > assessment, SafeMove or an emergency stop. Try every change on a RobotStudio Virtual Controller or in the simulation first.
+>
+> **Known issue in 1.1.0:** if `distance_speed_scaler` hangs, the robot keeps moving at the last speed. After a crash of
+> that node it took almost 4 s in simulation until the arm stood still. Do not run AUTO near people until this is fixed.
 
 ## How it works
 
