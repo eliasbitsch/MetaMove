@@ -1,0 +1,30 @@
+{
+  "title": "MetaMove: Bare-Hand Mixed-Reality Teleoperation of a Collaborative Robot",
+  "upload_type": "software",
+  "description": "<p>Mixed-reality teleoperation and digital twin for the ABB GoFa CRB 15000 collaborative robot, driven from a Meta Quest 3 through bare-hand tracking. ROS 2 Jazzy and MoveIt 2 provide inverse kinematics, collision checking and planning; the robot follows over EGM (Externally Guided Motion). A distance-based speed-scaling safety layer slows or pauses the robot as the operator approaches.</p><p>Version 1.1.0 continues the code state described in the paper <em>MetaMove: Bare-Hand Mixed-Reality Teleoperation of a Collaborative Robot with a Distance-Based Speed-Scaling Safety Layer</em>, XR-SPro Workshop, IEEE ISMAR 2026 Adjunct, Bari.</p>",
+  "license": "Apache-2.0",
+  "access_right": "open",
+  "language": "eng",
+  "keywords": [
+    "mixed reality",
+    "teleoperation",
+    "collaborative robot",
+    "hand tracking",
+    "speed and separation monitoring",
+    "digital twin",
+    "ROS 2",
+    "Meta Quest 3",
+    "ABB GoFa"
+  ],
+  "creators": [
+    {"name": "Bitsch, Elias", "affiliation": "University of Applied Sciences Technikum Wien", "orcid": "0009-0007-4777-554X"},
+    {"name": "Ovdiienko, Viktoriia", "affiliation": "University of Applied Sciences Technikum Wien"},
+    {"name": "Stix, Philip", "affiliation": "University of Applied Sciences Technikum Wien", "orcid": "0009-0003-0236-3163"},
+    {"name": "Saliger, Alexandra", "affiliation": "University of Applied Sciences Technikum Wien"},
+    {"name": "Angel, Nikolaus", "affiliation": "University of Applied Sciences Technikum Wien", "orcid": "0009-0005-5474-7462"},
+    {"name": "Orsolits, Horst", "affiliation": "University of Applied Sciences Technikum Wien", "orcid": "0000-0003-1915-1063"}
+  ],
+  "related_identifiers": [
+    {"identifier": "https://github.com/eliasbitsch/MetaMove", "relation": "isSupplementTo", "resource_type": "software"}
+  ]
+}

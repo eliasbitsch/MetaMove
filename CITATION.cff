@@ -1,0 +1,75 @@
+cff-version: 1.2.0
+message: "If you use this software, please cite the paper below and this software archive."
+title: "MetaMove: Bare-Hand Mixed-Reality Teleoperation of a Collaborative Robot"
+version: 1.1.0
+date-released: 2026-12-29
+license: Apache-2.0
+repository-code: "https://github.com/eliasbitsch/MetaMove"
+type: software
+abstract: >-
+  Mixed-reality teleoperation and digital twin for the ABB GoFa CRB 15000
+  collaborative robot, driven from a Meta Quest 3 through bare-hand tracking.
+  ROS 2 Jazzy and MoveIt 2 provide inverse kinematics, collision checking
+  and planning; the robot follows over EGM (Externally Guided Motion). A
+  distance-based speed-scaling safety layer slows or pauses the robot as the
+  operator approaches. Version 1.1.0 continues the code state described in the
+  XR-SPro 2026 workshop paper.
+keywords:
+  - mixed reality
+  - teleoperation
+  - collaborative robot
+  - hand tracking
+  - speed and separation monitoring
+  - digital twin
+  - ROS 2
+  - Meta Quest 3
+  - ABB GoFa
+authors:
+  - given-names: Elias
+    family-names: Bitsch
+    affiliation: "University of Applied Sciences Technikum Wien"
+    orcid: "https://orcid.org/0009-0007-4777-554X"
+  - given-names: Viktoriia
+    family-names: Ovdiienko
+    affiliation: "University of Applied Sciences Technikum Wien"
+  - given-names: Philip
+    family-names: Stix
+    affiliation: "University of Applied Sciences Technikum Wien"
+    orcid: "https://orcid.org/0009-0003-0236-3163"
+  - given-names: Alexandra
+    family-names: Saliger
+    affiliation: "University of Applied Sciences Technikum Wien"
+  - given-names: Nikolaus
+    family-names: Angel
+    affiliation: "University of Applied Sciences Technikum Wien"
+    orcid: "https://orcid.org/0009-0005-5474-7462"
+  - given-names: Horst
+    family-names: Orsolits
+    affiliation: "University of Applied Sciences Technikum Wien"
+    orcid: "https://orcid.org/0000-0003-1915-1063"
+preferred-citation:
+  type: conference-paper
+  title: "MetaMove: Bare-Hand Mixed-Reality Teleoperation of a Collaborative Robot with a Distance-Based Speed-Scaling Safety Layer"
+  collection-title: "2026 IEEE International Symposium on Mixed and Augmented Reality Adjunct (ISMAR-Adjunct), XR-SPro Workshop"
+  conference:
+    name: "XR-SPro Workshop at IEEE ISMAR 2026"
+    city: Bari
+    country: IT
+  year: 2026
+  authors:
+    - given-names: Elias
+      family-names: Bitsch
+      orcid: "https://orcid.org/0009-0007-4777-554X"
+    - given-names: Viktoriia
+      family-names: Ovdiienko
+    - given-names: Philip
+      family-names: Stix
+      orcid: "https://orcid.org/0009-0003-0236-3163"
+    - given-names: Alexandra
+      family-names: Saliger
+    - given-names: Nikolaus
+      family-names: Angel
+      orcid: "https://orcid.org/0009-0005-5474-7462"
+    - given-names: Horst
+      family-names: Orsolits
+      orcid: "https://orcid.org/0000-0003-1915-1063"
