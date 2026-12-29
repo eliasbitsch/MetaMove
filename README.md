@@ -106,8 +106,8 @@ described in [SECURITY.md](SECURITY.md). Changes are listed in the [changelog](C
 
 ## Team and citation
 
-MetaMove was built by Elias Bitsch, Viktoriia Ovdiienko and Philip Stix, with Alexandra Saliger, Nikolaus Angel and
-Horst Orsolits, at the University of Applied Sciences Technikum Wien. It started as a master's course project in 2026.
+MetaMove was built by Elias Bitsch, Viktoriia Ovdiienko and Philip Stix, with Alexandra Saliger and Nikolaus Angel,
+at the University of Applied Sciences Technikum Wien. It started as a master's course project in 2026.
 
 > E. Bitsch, V. Ovdiienko, P. Stix, A. Saliger, N. Angel, and H. Orsolits, "MetaMove: Bare-Hand Mixed-Reality
 > Teleoperation of a Collaborative Robot with a Distance-Based Speed-Scaling Safety Layer," in *2026 IEEE International

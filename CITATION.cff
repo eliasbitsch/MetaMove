@@ -43,10 +43,6 @@ authors:
     family-names: Angel
     affiliation: "University of Applied Sciences Technikum Wien"
     orcid: "https://orcid.org/0009-0005-5474-7462"
-  - given-names: Horst
-    family-names: Orsolits
-    affiliation: "University of Applied Sciences Technikum Wien"
-    orcid: "https://orcid.org/0000-0003-1915-1063"
 preferred-citation:
   type: conference-paper
   title: "MetaMove: Bare-Hand Mixed-Reality Teleoperation of a Collaborative Robot with a Distance-Based Speed-Scaling Safety Layer"
