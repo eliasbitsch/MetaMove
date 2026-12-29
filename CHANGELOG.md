@@ -28,6 +28,7 @@ controller and headset, not yet on the robot.
 - After the loss of EGM the bridge kept publishing the last joint state as if it were new.
 - One unanswered request to MoveIt blocked hand control until a restart.
 - The bridge did not accept the controller again after it changed its UDP port.
+- On Windows the bridge ended with an error when the controller closed its EGM port.
 - A new start command did not cancel a pending drive home.
 - The virtual robot could jump when the marker was measured badly for a moment.
 - The container did not start from a Windows checkout with CRLF line ends.

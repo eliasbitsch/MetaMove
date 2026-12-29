@@ -90,6 +90,18 @@ def joint_state_publisher(ros: roslibpy.Ros, hz: float = 50.0) -> None:
             next_t = time.monotonic()
 
 
+def receive(sock: socket.socket) -> tuple[bytes, tuple | None]:
+    """One packet, or (b"", None) when none came.
+
+    Windows reports the ICMP answer to our last reply here (WinError 10054) when the
+    controller has closed its EGM port meanwhile. That is silence, not a reason to exit.
+    """
+    try:
+        return sock.recvfrom(4096)
+    except (socket.timeout, ConnectionResetError):
+        return b"", None
+
+
 def main() -> int:
     global last_feedback_deg
     ap = argparse.ArgumentParser()
@@ -180,10 +192,7 @@ def main() -> int:
                     print(f"[bridge] rosbridge gone for >{args.ros_lost_exit_s:.0f} s - exiting "
                           f"for a clean restart", flush=True)
                     return 3
-            try:
-                data, addr = sock.recvfrom(4096)
-            except socket.timeout:
-                data, addr = b"", None
+            data, addr = receive(sock)
             t_recv = time.monotonic()
             accepted = addr is not None and source.accept(addr, t_recv)
             if not accepted and t_recv - max(source.last_ok, last_status) >= 1.0:
