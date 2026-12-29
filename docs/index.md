@@ -2,7 +2,7 @@
 
 MetaMove controls an **ABB GoFa CRB 15000** with bare hands from a **Meta Quest 3**. The operator sees the real robot
 through passthrough, drags a ghost copy of it to the target and confirms. When the robot works along a taught path, its
-speed depends on the distance between person and robot.
+speed depends on how close the person with the headset is.
 
 ```{warning}
 Research software. The distance-based speed scaling is not a certified safety function and does not replace a risk

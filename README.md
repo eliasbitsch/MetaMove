@@ -38,6 +38,9 @@ along a taught path, it slows down as you walk up and stops before you reach it.
 
 ### Speed and distance
 
+The distance runs from the headset to the robot base. The system does not see hands, the reach of the arm or people
+without the headset.
+
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="docs/images/speed-scaling-dark.svg">
   <img alt="The speed is zero up to 1.1 m, rises linearly and reaches the set limit at 2.5 m" src="docs/images/speed-scaling-light.svg">

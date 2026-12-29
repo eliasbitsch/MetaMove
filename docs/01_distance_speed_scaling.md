@@ -2,7 +2,12 @@
 
 **Author: Elias Bitsch**
 
-The closer a person is, the slower the robot moves along its path. The scaling works in AUTO.
+The closer the person with the headset is, the slower the robot moves along its path. The scaling works in AUTO.
+
+```{warning}
+The distance runs from the head of the person wearing the headset to the base of the robot. The system does not see hands
+in front of the head, the reach of the arm or other people.
+```
 
 ```{note}
 In MANUAL the operator stands next to the robot on purpose. A confirmed motion runs at the set speed limit, independent of
@@ -18,7 +23,7 @@ Two properties matter:
 
 ## The rule
 
-The headset measures the distance `d` from head and hands to the robot and publishes it on `/quest/min_distance`.
+The headset measures the distance `d` from the head to the robot base and publishes it on `/quest/min_distance`.
 `distance_speed_scaler` turns it into a factor between 0 and 1:
 
 ```text

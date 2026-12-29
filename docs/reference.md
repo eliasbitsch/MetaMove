@@ -4,7 +4,7 @@
 
 | Topic | Type | From - to | Meaning |
 |---|---|---|---|
-| `/quest/min_distance` | `std_msgs/Float32` | headset - ROS | Distance to the nearest person in metres, 20 Hz |
+| `/quest/min_distance` | `std_msgs/Float32` | headset - ROS | Distance from the headset to the robot base in metres, 20 Hz |
 | `/quest/scaling_enabled` | `std_msgs/Bool` | headset - ROS | true = AUTO, false = MANUAL |
 | `/quest/start_path` | `std_msgs/Bool` | headset - ROS | Start the taught path |
 | `/quest/go_home` | `std_msgs/Bool` | headset - ROS | Drive home |
