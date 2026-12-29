@@ -247,7 +247,7 @@ class JtcServoRelay(Node):
                     else:
                         handle.abort()
                     result.error_code = result.GOAL_TOLERANCE_VIOLATED
-                    self.get_logger().info('gestoppt — halte Position')
+                    self.get_logger().info('stopped - holding position')
                     return result
                 # advance the cursor by the LIVE speed factor (read each tick)
                 sp = float(self.get_parameter('live_speed').value)

@@ -223,8 +223,8 @@ class DistanceSpeedScaler(Node):
                 cli.call_async(Trigger.Request())
                 reason = 'MANUAL (IK)' if not enabled else 'no distance (headset off?)'
                 self.get_logger().info(
-                    f'STOP — {reason} → Playback pausiert' if desired_paused
-                    else 'WEITER — AUTO + Mensch da → Playback resumed')
+                    f'STOP - {reason} - path paused' if desired_paused
+                    else 'AUTO and distance back - path resumed')
 
         self._publish_state(enabled, override, stale, raw)
 
