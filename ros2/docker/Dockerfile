@@ -40,8 +40,12 @@ RUN pip3 install --no-cache-dir --break-system-packages requests websockets
 
 # Unity ↔ ROS2 bridge for Quest3 hand-pose teleop. Built into a separate
 # install prefix so it's sourced alongside the workspace.
+# Pinned: branch main-ros2 as of 2026-12.
+ARG ROS_TCP_ENDPOINT_COMMIT=54c1a64b6d5ef6ffa0a0431570bb74329b79b15b
 RUN mkdir -p /opt/ros2_extras/src && cd /opt/ros2_extras/src \
-    && git clone --depth 1 https://github.com/Unity-Technologies/ROS-TCP-Endpoint.git -b main-ros2 \
+    && git init -q ROS-TCP-Endpoint \
+    && git -C ROS-TCP-Endpoint fetch -q --depth 1 https://github.com/Unity-Technologies/ROS-TCP-Endpoint.git ${ROS_TCP_ENDPOINT_COMMIT} \
+    && git -C ROS-TCP-Endpoint checkout -q FETCH_HEAD \
     && cd /opt/ros2_extras \
     && . /opt/ros/jazzy/setup.sh \
     && colcon build --merge-install --cmake-args -DCMAKE_BUILD_TYPE=Release \
