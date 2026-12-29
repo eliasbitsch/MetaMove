@@ -103,8 +103,8 @@ class MetaMoveBridge(Node):
 
         self.declare_parameter('rws_ip', os.environ.get('METAMOVE_RWS_IP', '192.168.125.1'))
         self.declare_parameter('rws_port', int(os.environ.get('METAMOVE_RWS_PORT', '443')))
-        self.declare_parameter('rws_user', 'Default User')
-        self.declare_parameter('rws_password', 'REMOVED')
+        self.declare_parameter('rws_user', os.environ.get('GOFA_USER', ''))
+        self.declare_parameter('rws_password', os.environ.get('GOFA_PASS', ''))
         self.declare_parameter('rapid_task', 'T_ROB1')
         self.declare_parameter('rapid_module', 'MetaMoveDemos')
         self.declare_parameter('poll_hz', 2.0)

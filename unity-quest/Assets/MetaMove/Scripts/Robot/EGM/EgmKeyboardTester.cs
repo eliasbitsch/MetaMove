@@ -104,7 +104,7 @@ namespace MetaMove.Robot.EGM
         [Header("RWS (für autoSwitchRapidMode)")]
         public string rwsHost = "192.168.125.1";
         public string rwsUser = "Default User";
-        public string rwsPassword = "REMOVED";
+        public string rwsPassword = "";   // set in the Inspector, never commit it
 
         // Cached web-session cookie + mastership grab
         string _rwsCookieJar = null;

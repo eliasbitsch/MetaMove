@@ -20,7 +20,7 @@ Usage:
   • Hit Ctrl-C to abort; summary.json is still written.
 
 Env:
-    GOFA_USER / GOFA_PASS  (default "Default User" / "REMOVED")
+    GOFA_USER / GOFA_PASS  (or secrets.local.env, see docs/local-secrets.md)
     GOFA_THROTTLE=0.0      (no throttle — we need 1 Hz)
 """
 from __future__ import annotations
@@ -37,6 +37,9 @@ from pathlib import Path
 import requests
 from requests.auth import HTTPBasicAuth
 import urllib3
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[1] / 'tools'))
+from controller_login import controller_login  # noqa: E402
 
 urllib3.disable_warnings(urllib3.exceptions.InsecureRequestWarning)
 
@@ -78,8 +81,7 @@ def main() -> None:
     phases = parse_phases(args.phases)
     period = args.period
 
-    user = os.environ.get('GOFA_USER', 'Default User')
-    pwd = os.environ.get('GOFA_PASS', 'REMOVED')
+    user, pwd = controller_login()
 
     stamp = datetime.now().strftime('%Y%m%d_%H%M%S')
     here = Path(__file__).resolve().parent

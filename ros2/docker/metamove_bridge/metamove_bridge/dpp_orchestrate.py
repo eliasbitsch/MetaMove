@@ -93,8 +93,8 @@ class DppOrchestrate(Node):
 
         self.declare_parameter('phases', PHASES_DEFAULT)
         self.declare_parameter('rws_url', 'https://192.168.125.1:443')
-        self.declare_parameter('rws_user', 'Default User')
-        self.declare_parameter('rws_pass', 'REMOVED')
+        self.declare_parameter('rws_user', os.environ.get('GOFA_USER', ''))
+        self.declare_parameter('rws_pass', os.environ.get('GOFA_PASS', ''))
         self.declare_parameter('out_root', str(Path.home() / 'lab_runs'))
         self.declare_parameter('period', 1.0)
         self.declare_parameter('playback_node', '/dpp_playback')

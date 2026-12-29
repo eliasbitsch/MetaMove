@@ -27,6 +27,10 @@ x-ros2-common: &ros2-common
   hostname: metamove-ros2
   stdin_open: true
   tty: true
+  # Controller login (GOFA_USER / GOFA_PASS), git-ignored: docs/local-secrets.md
+  env_file:
+    - path: ../../secrets.local.env
+      required: false
   environment:
     - ROS_DOMAIN_ID=42
     - RMW_IMPLEMENTATION=rmw_fastrtps_cpp

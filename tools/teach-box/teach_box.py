@@ -28,6 +28,9 @@ import urllib.request
 from http.cookiejar import CookieJar
 from pathlib import Path
 
+sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+from controller_login import controller_login  # noqa: E402
+
 HERE = Path(__file__).resolve().parent
 POINTS = HERE / "box_points.json"
 PROFILE = HERE.parents[1] / "ros2" / "docker" / "metamove_bridge" / "config" / "robot_profile.yaml"
@@ -45,7 +48,7 @@ def read_tcp() -> dict:
     ctx.check_hostname = False
     ctx.verify_mode = ssl.CERT_NONE
     pw = urllib.request.HTTPPasswordMgrWithDefaultRealm()
-    pw.add_password(None, ROBOT, "Default User", "REMOVED")
+    pw.add_password(None, ROBOT, *controller_login())
     opener = urllib.request.build_opener(
         urllib.request.HTTPSHandler(context=ctx),
         urllib.request.HTTPDigestAuthHandler(pw),

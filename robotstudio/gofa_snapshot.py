@@ -12,7 +12,7 @@ Usage (PowerShell or WSL):
     python gofa_snapshot.py local all          # http://localhost:80
 
 Env:
-    GOFA_USER / GOFA_PASS  (default "Default User" / "REMOVED")
+    GOFA_USER / GOFA_PASS  (or secrets.local.env, see docs/local-secrets.md)
     GOFA_THROTTLE=0.1      (delay between requests, default 0.1s)
 """
 from __future__ import annotations
@@ -30,6 +30,9 @@ import requests
 from requests.auth import HTTPBasicAuth
 import urllib3
 
+sys.path.insert(0, str(Path(__file__).resolve().parents[1] / 'tools'))
+from controller_login import controller_login  # noqa: E402
+
 urllib3.disable_warnings(urllib3.exceptions.InsecureRequestWarning)
 
 
@@ -43,8 +46,7 @@ arg = sys.argv[1] if len(sys.argv) > 1 else "lab"
 URL = PRESETS.get(arg, arg)
 SECTION = sys.argv[2] if len(sys.argv) > 2 else "all"
 
-USER = os.environ.get("GOFA_USER", "Default User")
-PASS = os.environ.get("GOFA_PASS", "REMOVED")
+USER, PASS = controller_login()
 THROTTLE_S = float(os.environ.get("GOFA_THROTTLE", "0.1"))
 MAX_RETRIES = 4
 

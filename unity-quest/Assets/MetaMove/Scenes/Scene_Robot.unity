@@ -16780,7 +16780,7 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 5506c445067e8fe4f956d7f7dcc36d54, type: 3}
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::MetaMove.Robot.Ros.RosBridgeBootstrap
-  rosIPAddress: 10.205.213.197
+  rosIPAddress: 127.0.0.1
   rosPort: 10000
   verbose: 1
 --- !u!114 &914875359

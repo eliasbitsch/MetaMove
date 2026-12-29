@@ -9,7 +9,7 @@ Usage:
 """
 from launch import LaunchDescription
 from launch.actions import DeclareLaunchArgument
-from launch.substitutions import LaunchConfiguration
+from launch.substitutions import EnvironmentVariable, LaunchConfiguration
 from launch_ros.actions import Node
 
 
@@ -17,8 +17,8 @@ def generate_launch_description():
     return LaunchDescription([
         DeclareLaunchArgument('rws_ip', default_value='192.168.125.1'),
         DeclareLaunchArgument('rws_port', default_value='443'),
-        DeclareLaunchArgument('rws_user', default_value='Default User'),
-        DeclareLaunchArgument('rws_password', default_value='REMOVED'),
+        DeclareLaunchArgument('rws_user', default_value=EnvironmentVariable('GOFA_USER', default_value='')),
+        DeclareLaunchArgument('rws_password', default_value=EnvironmentVariable('GOFA_PASS', default_value='')),
         DeclareLaunchArgument('servo_max_rate_hz', default_value='30.0'),
         Node(
             package='metamove_bridge',

@@ -14,6 +14,7 @@ from __future__ import annotations
 
 import argparse
 import json
+import sys
 import time
 from datetime import datetime, timezone
 from pathlib import Path
@@ -21,6 +22,9 @@ from pathlib import Path
 import requests
 import roslibpy
 import urllib3
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[2] / 'tools'))
+from controller_login import controller_login  # noqa: E402
 
 urllib3.disable_warnings(urllib3.exceptions.InsecureRequestWarning)
 
@@ -78,7 +82,7 @@ def main() -> int:
 
     # RWS session (Windows -> controller, fast)
     sess = requests.Session()
-    sess.auth = ('Default User', 'REMOVED')
+    sess.auth = controller_login()
     sess.verify = False
     sess.headers.update({'Accept': 'application/hal+json;v=2.0'})
 

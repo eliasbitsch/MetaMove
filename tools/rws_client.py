@@ -14,14 +14,18 @@ import urllib.parse
 import urllib.request
 from http.cookiejar import CookieJar
 
+from controller_login import controller_login
+
 ACCEPT = {"Accept": "application/hal+json;v=2.0"}
 FORM = {"Content-Type": "application/x-www-form-urlencoded;v=2.0"}
 
 
 class Rws:
-    def __init__(self, host: str = "https://192.168.125.1", user: str = "Default User",
-                 password: str = "REMOVED", timeout: float = 5.0) -> None:
+    def __init__(self, host: str = "https://192.168.125.1", user: str = "", password: str = "",
+                 timeout: float = 5.0) -> None:
         self.host, self.timeout = host, timeout
+        if not (user and password):
+            user, password = controller_login()
         ctx = ssl.create_default_context()
         ctx.check_hostname = False
         ctx.verify_mode = ssl.CERT_NONE

@@ -423,8 +423,8 @@ class DppGui:
     def _log_loop(self) -> None:
         sess = requests.Session()
         sess.auth = HTTPBasicAuth(
-            os.environ.get('GOFA_USER', 'Default User'),
-            os.environ.get('GOFA_PASS', 'REMOVED'))
+            os.environ.get('GOFA_USER', ''),
+            os.environ.get('GOFA_PASS', ''))
         sess.verify = False
         sess.headers.update({'Accept': 'application/hal+json;v=2.0'})
         targets = {

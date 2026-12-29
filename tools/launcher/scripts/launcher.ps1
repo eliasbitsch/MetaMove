@@ -206,9 +206,12 @@ function Get-ProgramPointer {
     if ($s.ppAt -and ($now - $s.ppAt) -lt 3000) { return $s.pp }
     $jar = Join-Path $env:TEMP 'metamove-launcher-rws.jar'
     $base = 'https://192.168.125.1'
-    $auth = @('-sk', '--anyauth', '-u', (gc env:GOFA_LOGIN), '-c', $jar, '-b', $jar, '--max-time', '2',
+    . (Join-Path $PSScriptRoot '..\..\controller_login.ps1')
+    $login = Get-ControllerCurlAuth (Resolve-Path (Join-Path $PSScriptRoot '..\..\..')).Path
+    if (-not $login) { return $null }
+    $auth = @('-K', '-', '-sk', '--anyauth', '-c', $jar, '-b', $jar, '--max-time', '2',
               '-H', 'Accept: application/hal+json;v=2.0')
-    function Get-Rws([string]$path) { try { return (& curl.exe @auth "$base$path" | ConvertFrom-Json).state[0] } catch { return $null } }
+    function Get-Rws([string]$path) { try { return ($login | & curl.exe @auth "$base$path" | ConvertFrom-Json).state[0] } catch { return $null } }
     $pcp = Get-Rws '/rw/rapid/tasks/T_ROB1/pcp'
     $pp = [ordered]@{ ok = $false; where = $null; set = $false }
     if ($pcp) {
@@ -220,9 +223,9 @@ function Get-ProgramPointer {
             $ex = (Get-Rws '/rw/rapid/execution').ctrlexecstate
             if ($op -eq 'AUTO' -and $ex -eq 'stopped') {
                 $post = $auth + @('-o', 'NUL', '-X', 'POST', '-H', 'Content-Type: application/x-www-form-urlencoded;v=2.0')
-                & curl.exe @post "$base/rw/mastership/edit/request" | Out-Null
-                try { & curl.exe @post -d 'routine=MetaJointMain&userlevel=FALSE' "$base/rw/rapid/tasks/T_ROB1/pcp/routine" | Out-Null }
-                finally { & curl.exe @post "$base/rw/mastership/edit/release" | Out-Null }
+                $login | & curl.exe @post "$base/rw/mastership/edit/request" | Out-Null
+                try { $login | & curl.exe @post -d 'routine=MetaJointMain&userlevel=FALSE' "$base/rw/rapid/tasks/T_ROB1/pcp/routine" | Out-Null }
+                finally { $login | & curl.exe @post "$base/rw/mastership/edit/release" | Out-Null }
                 $pcp = Get-Rws '/rw/rapid/tasks/T_ROB1/pcp'
                 if ($pcp) { $pp.where = "$($pcp.modulemame)/$($pcp.routinename)" }
                 $pp.ok = $pcp -and $pcp.modulemame -eq 'MetaMoveJointStream' -and $pcp.routinename -eq 'MetaJointMain'

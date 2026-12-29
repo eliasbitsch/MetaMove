@@ -41,6 +41,8 @@ urllib3.disable_warnings(urllib3.exceptions.InsecureRequestWarning)
 HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE.parent / 'bridge' / 'egm-mock'))
 import egm_pb2  # type: ignore
+sys.path.insert(0, str(Path(__file__).resolve().parents[1] / 'tools'))
+from controller_login import controller_login  # noqa: E402
 
 DEFAULT_YAML   = Path.home() / 'dpp_waypoints.yaml'
 DEFAULT_LOGDIR = Path.home() / 'dpp_runs'
@@ -477,12 +479,10 @@ class DppLabGui:
 def main() -> None:
     ap = argparse.ArgumentParser()
     ap.add_argument('--ip', default=os.environ.get('METAMOVE_RWS_IP', '192.168.125.1'))
-    ap.add_argument('--user', default=os.environ.get('GOFA_USER', 'Default User'))
-    ap.add_argument('--pwd', default=os.environ.get('GOFA_PASS', 'REMOVED'))
     ap.add_argument('--waypoints', type=Path, default=DEFAULT_YAML)
     args = ap.parse_args()
 
-    rws = Rws(args.ip, args.user, args.pwd)
+    rws = Rws(args.ip, *controller_login())
     driver = EgmDriver(args.ip)
     driver.start()  # start EGM session thread
 

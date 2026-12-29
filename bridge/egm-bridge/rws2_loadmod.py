@@ -8,9 +8,13 @@ then loadmod from a file already on the controller filesystem.
 from __future__ import annotations
 import argparse
 import sys
+from pathlib import Path
 
 import requests
 import urllib3
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[2] / 'tools'))
+from controller_login import controller_login  # noqa: E402
 
 urllib3.disable_warnings(urllib3.exceptions.InsecureRequestWarning)
 
@@ -20,15 +24,13 @@ CT = "application/x-www-form-urlencoded;v=2.0"
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--base", default="https://192.168.125.1:443")
-    ap.add_argument("--user", default="Default User")
-    ap.add_argument("--pw", default="REMOVED")
     ap.add_argument("--task", default="T_ROB1")
     ap.add_argument("--modulepath", default="$HOME/MetaMoveJointStream.mod")
     args = ap.parse_args()
 
     s = requests.Session()
     s.verify = False
-    s.auth = (args.user, args.pw)
+    s.auth = controller_login()
     s.headers.update({"Accept": "application/hal+json;v=2.0"})
 
     def show(name, r):

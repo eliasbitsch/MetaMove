@@ -81,10 +81,15 @@ if (-not $mirrored) {
 $ping = Test-Connection -ComputerName $RobotIp -Count 1 -Quiet -ErrorAction SilentlyContinue
 Check 'Controller reachable' $ping $RobotIp
 if ($ping) {
+    . (Join-Path $PSScriptRoot 'controller_login.ps1')
+    $curlAuth = Get-ControllerCurlAuth $repo
+    Check 'Controller login' ($null -ne $curlAuth) $(if ($curlAuth) { 'found' } else { 'missing - copy secrets.example.env to secrets.local.env' })
+}
+if ($ping -and $curlAuth) {
     $jar = Join-Path $env:TEMP 'metamove-rws.jar'
     Remove-Item $jar -ErrorAction SilentlyContinue
     function Rws([string]$path) {
-        $out = & curl.exe -sk --anyauth -u (gc env:GOFA_LOGIN) -c $jar -b $jar --max-time 8 `
+        $out = $curlAuth | & curl.exe -K - -sk --anyauth -c $jar -b $jar --max-time 8 `
                 -H 'Accept: application/hal+json;v=2.0' "https://$RobotIp$path"
         try { return ($out | ConvertFrom-Json) } catch { return $null }
     }
@@ -93,7 +98,7 @@ if ($ping) {
     $pp = (Rws '/rw/rapid/tasks/T_ROB1/pcp').state[0]
     Check 'Controller state' ($st -eq 'motoron') "$st / $op"
     function RwsPost([string]$path, [string]$body = '') {
-        & curl.exe -sk --anyauth -u (gc env:GOFA_LOGIN) -c $jar -b $jar --max-time 8 -o NUL -w '%{http_code}' `
+        $curlAuth | & curl.exe -K - -sk --anyauth -c $jar -b $jar --max-time 8 -o NUL -w '%{http_code}' `
             -H 'Accept: application/hal+json;v=2.0' -H 'Content-Type: application/x-www-form-urlencoded;v=2.0' `
             -X POST -d $body "https://$RobotIp$path"
     }
@@ -117,7 +122,8 @@ if ($ping) {
 }
 
 # --- 3. ROS side in WSL/Docker --------------------------------------------------
-$compose = 'cd /mnt/c/git/MetaMove && FOXGLOVE_HOST_PORT=18765 docker compose -f ros2/docker/docker-compose.yml'
+$repoWsl = (wsl -e wslpath -a ($repo -replace '\\', '/')).Trim()
+$compose = "cd '$repoWsl' && FOXGLOVE_HOST_PORT=18765 docker compose -f ros2/docker/docker-compose.yml"
 # Keep WSL alive: without an open session the VM may idle out and take Docker with it.
 if (-not (Get-CimInstance Win32_Process | Where-Object { $_.CommandLine -like '*metamove-keepalive*' })) {
     Start-Process wsl.exe -ArgumentList '-e', 'sh', '-c', 'exec -a metamove-keepalive sleep infinity' -WindowStyle Hidden

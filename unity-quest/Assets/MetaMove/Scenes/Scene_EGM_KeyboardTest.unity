@@ -532,7 +532,7 @@ MonoBehaviour:
   autoSwitchRapidMode: 1
   rwsHost: 192.168.125.1
   rwsUser: Default User
-  rwsPassword: REMOVED
+  rwsPassword: 
   linearSpeed: 0.05
   angularSpeed: 30
   jointSpeed: 20
