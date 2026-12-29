@@ -22,6 +22,8 @@ along a taught path, it slows down as you walk up and stops before you reach it.
 
 ![Quest 3 app, ROS 2 in Docker, EGM bridge and OmniCore controller, with the protocol and rate of every link](docs/images/architecture-dark.svg)
 
+<sub>All links, nodes, rates and limits as tables: [Reference](docs/reference.md)</sub>
+
 - **The controller runs one RAPID loop** in joint EGM. Planning, inverse kinematics and collision checks happen in
   MoveIt 2, so there is no switching between EGM modes.
 - **The 250 Hz loop stays small.** A Python process next to ROS talks EGM to the controller. It drops commands that
@@ -36,7 +38,7 @@ along a taught path, it slows down as you walk up and stops before you reach it.
 ### Speed and distance
 
 The distance runs from the headset to the robot base. The system does not see hands, the reach of the arm or people
-without the headset.
+without the headset. When no distance arrives for 0.5 s (headset off, tracking lost), the robot stops.
 
 ![The speed is zero up to 1.1 m, rises linearly and reaches the set limit at 2.5 m](docs/images/speed-scaling-dark.svg)
 

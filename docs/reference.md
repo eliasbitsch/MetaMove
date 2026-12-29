@@ -1,5 +1,29 @@
 # Reference
 
+## Links
+
+What the arrows in the system overview carry.
+
+| Link | Protocol, port | Towards the robot | Back |
+|---|---|---|---|
+| Headset - ROS | ROS-TCP, TCP 10000 | Distance 20 Hz; ghost pose, OK, start, home, mode, speed limit | Joint angles 50 Hz; speed factor, status and reason 4 Hz |
+| ROS - EGM bridge | rosbridge, WebSocket 9090 | Joint targets 50 Hz | Joint states 50 Hz, bridge status 5 Hz |
+| EGM bridge - controller | EGM (protobuf), UDP 6515 | Joint targets in degrees, 250 Hz | Measured joints, RAPID and motor state, 250 Hz |
+
+## Parts
+
+| Part | Name in the code | Job and limits |
+|---|---|---|
+| AUTO path | `dpp_playback` | Drives home after the start command, then repeats the taught path |
+| MANUAL move | `preview_confirm` | Shows the ghost, checks IK and working area, moves in a straight line only after OK, then holds |
+| MoveIt 2 | `move_group` | Plans the path, solves inverse kinematics, checks for collisions |
+| Speed scaling | `distance_speed_scaler` | Speed 0 up to 1.1 m, full from 2.5 m, writes `live_speed` (0 to 1); stops when no distance came for 0.5 s |
+| Trajectory relay | `jtc_servo_relay` | Plays the trajectory at `live_speed`, tool at most 0.38 m/s |
+| Command guard | `command_guard.py` | Blocks jumps, wrong or missing values, and commands while RAPID or the motors are off |
+| Hold pose | `egm_bridge_servo.py` | Without a fresh command the bridge sends the measured pose back |
+| RAPID loop | `MetaMoveJointStream.mod` | One loop in joint EGM (`EGMActJoint`, `EGMRunJoint`, 4 ms) on RobotWare 7.20 |
+| SafeMove | on the controller | Works independently of MetaMove |
+
 ## Topics
 
 | Topic | Type | From - to | Meaning |
@@ -22,6 +46,7 @@
 | `/metamove/ik_target` | `geometry_msgs/PoseStamped` | headset - ROS | Target for direct control |
 | `/joint_states` | `sensor_msgs/JointState` | bridge - ROS | Measured robot state, 50 Hz |
 | `/servo_node/commands` | `std_msgs/Float64MultiArray` | ROS - bridge | Joint targets in rad, 50 Hz |
+| `/egm/status` | `std_msgs/String` | bridge - ROS | JSON: RAPID, motors, guard, packet rate, 5 Hz |
 | `/dpp/state`, `/dpp/wp_index` | `std_msgs/String`, `std_msgs/Int32` | ROS | State of the path playback |
 
 ## Services

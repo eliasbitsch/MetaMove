@@ -20,6 +20,7 @@ FONT = "ui-sans-serif, -apple-system, 'Segoe UI', 'Noto Sans', Helvetica, Arial,
 MONO = "ui-monospace, SFMono-Regular, Consolas, 'Liberation Mono', monospace"
 W = 560          # drawing units; with 15 units as the smallest text it stays readable on a phone
 SHOWN = 620      # natural width in pixels
+LAYER, CARD, DETAIL = 25, 19, 15    # the three text sizes
 
 # Neutral greys only. Colour comes from the logos, and red marks the stop.
 THEMES = {
@@ -64,24 +65,37 @@ class Svg:
             paint = "" if "fill=" in body else f' fill="{col}"'
         self.parts.append(f'<g transform="translate({x:.4g} {y:.4g}) scale({size / box:.4g})"{paint}>{body}</g>')
 
-    def card(self, x, y, w, h, icon, title, sub, key=False, mono=False):
-        """Glyph on the left, title and one line of explanation. key: the card that matters most."""
+    def card(self, x, y, w, h, icon, title, detail="", key=False, mono=False, value=None):
+        """Glyph, title, and a short detail only where the title does not say it already.
+
+        value: (number, what it is) on the right. key: the card that matters most."""
         self.rect(x, y, w, h, fill=self.c["key"] if key else None, stroke=self.c["key_line"] if key else None)
-        self.icon(icon, x + 14, y + h / 2 - 12, 24)
-        self.text(x + 51, y + h / 2 - 4, title, 15 if mono else 16, weight=600, mono=mono)
-        self.text(x + 51, y + h / 2 + 16, sub, 15, "muted")
+        self.icon(icon, x + 15, y + h / 2 - 13, 26)
+        rows = [(x + 55, "start", title, detail, mono)]
+        if value:
+            rows.append((x + w - 18, "end", *value, False))
+        for tx, anchor, big, small, m in rows:
+            self.text(tx, y + h / 2 + (-2 if small else 7), big, CARD, weight=600, anchor=anchor)
+            if small:
+                self.text(tx, y + h / 2 + 20, small, DETAIL, "muted", anchor=anchor, mono=m)
 
     def pane(self, x, y, w, h, title, logo=None, side="", side_logos=()):
         self.rect(x, y, w, h, "pane", r=12)
         if logo:
-            self.icon(logo, x + 16, y + 14, 28, logo if logo in self.c else "glyph")
-        self.text(x + (56 if logo else 16), y + 34, title, 18, weight=650)
+            self.icon(logo, x + 16, y + 15, 30, logo if logo in self.c else "glyph")
+        self.text(x + (58 if logo else 16), y + 39, title, LAYER, weight=700)
         right = x + w - 16
         for name in reversed(side_logos):
-            self.icon(name, right - 21, y + 18, 21, name if name in self.c else "glyph")
-            right -= 30
+            self.icon(name, right - 22, y + 19, 22, name if name in self.c else "glyph")
+            right -= 31
         if side:
-            self.text(right, y + 34, side, 15, "muted", anchor="end")
+            self.text(right, y + 36, side, DETAIL, "muted", anchor="end")
+
+    def term(self, x, y, word, number="", anchor="start"):
+        """A term next to an arrow, its number in bold."""
+        num = f'<tspan font-size="17" font-weight="700" fill="{self.c["strong"]}">{escape(number)}</tspan>'
+        self.parts.append(f'<text x="{x}" y="{y}" font-family="{FONT}" font-size="{DETAIL}" fill="{self.c["muted"]}" '
+                          f'text-anchor="{anchor}">{escape(word)}{" " + num if number else ""}</text>')
 
     def arrow(self, pts, color="go", dashed=False, sw=2):
         d = "M" + " L".join(f"{x} {y}" for x, y in pts)
@@ -108,104 +122,96 @@ class Svg:
 
 
 def architecture(theme: str) -> Svg:
-    s = Svg(W, 1112, theme, "MetaMove chain: Quest 3 app, ROS 2 in Docker, EGM bridge, OmniCore controller, "
+    s = Svg(W, 1074, theme, "MetaMove chain: Quest 3 app, ROS 2 in Docker, EGM bridge, OmniCore controller, "
                             "with the protocol and rate of every link")
     P, PW = 14, W - 28                      # panes
-    A, CW, B = 28, 246, 286                 # two columns of cards
+    A, CW, B, H = 28, 246, 286, 64          # two columns of cards
     FULL = B + CW - A
+    left, right = A + CW / 2, B + CW / 2
     down, up = 184, 376
 
-    def link(y, icon, name, port, down_lines, up_lines, h=88):
+    def link(y, icon, name, port, down_terms, up_terms, h=72):
         s.arrow([(down, y), (down, y + h)])
         s.arrow([(up, y + h), (up, y)], "back", dashed=True)
-        s.icon(icon, W / 2 - 11, y + 7, 22)
-        s.text(W / 2, y + 48, name, 16, "strong", 600, "middle")
-        s.text(W / 2, y + 68, port, 15, "muted", anchor="middle")
-        for x, lines, anchor, color in ((down - 14, down_lines, "end", "strong"), (up + 14, up_lines, "start", "muted")):
-            for i, ln in enumerate(lines):
-                s.text(x, y + h / 2 + 5 + 20 * (i - (len(lines) - 1) / 2), ln, 15, color, anchor=anchor)
+        s.icon(icon, 208, y + h / 2 - 12, 24)
+        s.text(243, y + h / 2 - 2, name, CARD, weight=600)
+        s.text(243, y + h / 2 + 19, port, DETAIL, "muted")
+        for x, terms, anchor in ((down - 15, down_terms, "end"), (up + 15, up_terms, "start")):
+            for i, term in enumerate(terms):
+                s.term(x, y + h / 2 + 6 + 23 * (i - (len(terms) - 1) / 2), *term, anchor=anchor)
 
-    s.pane(P, 14, PW, 172, "Meta Quest 3", "meta", "Unity 6", ("unity",))
-    for i, (icon, title, sub) in enumerate((("ruler", "Head distance", "to the robot base"),
-                                            ("ghost", "Ghost robot", "drag, press OK"),
-                                            ("gauge", "HUD", "speed, reason"))):
+    s.pane(P, 14, PW, 152, "Meta Quest 3", "meta", "Unity 6", ("unity",))
+    for i, (icon, title) in enumerate((("ruler", "Head distance"), ("ghost", "Ghost robot"), ("gauge", "HUD"))):
         x = 28 + i * 171
-        s.rect(x, 72, 162, 100)
-        s.icon(icon, x + 68, 86, 26)
-        s.text(x + 81, 138, title, 16, weight=600, anchor="middle")
-        s.text(x + 81, 159, sub, 15, "muted", anchor="middle")
+        s.rect(x, 74, 162, 78)
+        s.icon(icon, x + 67, 85, 28)
+        s.text(x + 81, 138, title, CARD, weight=600, anchor="middle")
 
-    link(186, "cable", "ROS-TCP", "TCP 10000", ["distance 20 Hz", "ghost, OK", "start, home"],
-         ["joints 50 Hz", "speed factor", "status, reason"])
+    link(166, "cable", "ROS-TCP", "TCP 10000", [("distance", "20 Hz"), ("commands",)], [("joints", "50 Hz"), ("status",)])
 
-    s.pane(P, 274, PW, 408, "ROS 2 Jazzy", "ros", "Docker", ("docker",))
-    s.card(A, 332, CW, 62, "repeat", "dpp_playback", "AUTO: taught path", mono=True)
-    s.card(B, 332, CW, 62, "square-check", "preview_confirm", "MANUAL: after OK", mono=True)
-    s.arrow([(151, 394), (151, 422)])
-    s.arrow([(409, 394), (409, 422)])
-    s.card(A, 422, FULL, 62, "route", "MoveIt 2", "plans the path, solves IK, checks for collisions")
-    s.card(A, 512, CW, 62, "ruler", "distance_speed_scaler", "0 at 1.1 m, full 2.5 m", mono=True)
-    s.arrow([(409, 484), (409, 606)])
-    s.text(423, 549, "trajectory", 15, "muted")
-    s.arrow([(151, 574), (151, 606)])
-    s.text(165, 595, "live_speed 0..1", 15, "muted")
-    s.card(A, 606, FULL, 62, "timer", "jtc_servo_relay", "plays it at live_speed, tool at most 0.38 m/s", key=True, mono=True)
+    s.pane(P, 238, PW, 402, "ROS 2 Jazzy", "ros", "Docker", ("docker",))
+    s.card(A, 298, CW, H, "repeat", "AUTO path", "dpp_playback", mono=True)
+    s.card(B, 298, CW, H, "square-check", "MANUAL move", "preview_confirm", mono=True)
+    s.arrow([(left, 362), (left, 386)])
+    s.arrow([(right, 362), (right, 386)])
+    s.card(A, 386, FULL, H, "route", "MoveIt 2", "move_group", mono=True)
+    s.arrow([(right, 450), (right, 562)])
+    s.card(A, 474, CW, H, "ruler", "Speed scaling", "distance_speed_scaler", mono=True)
+    s.arrow([(left, 538), (left, 562)])
+    s.card(A, 562, FULL, H, "timer", "Trajectory relay", "jtc_servo_relay", key=True, mono=True,
+           value=("0.38 m/s", "tool limit"))
 
-    link(682, "plug", "rosbridge", "WebSocket 9090", ["joint targets", "50 Hz"], ["joint states 50 Hz", "bridge status"])
+    link(640, "plug", "rosbridge", "WebSocket 9090", [("targets", "50 Hz")], [("joints", "50 Hz"), ("status",)])
 
-    s.pane(P, 770, PW, 134, "EGM bridge", "python", "Windows and Linux", ("windows", "linux"))
-    s.card(A, 828, CW, 62, "shield-check", "Command guard", "blocks jumps, old data")
-    s.card(B, 828, CW, 62, "lock", "Hold", "no command: same pose")
+    s.pane(P, 712, PW, 138, "EGM bridge", "python", "Windows and Linux", ("windows", "linux"))
+    s.card(A, 772, CW, H, "shield-check", "Command guard")
+    s.card(B, 772, CW, H, "lock", "Hold pose", "without a command")
 
-    link(904, "radio", "EGM", "UDP 6515", ["joint targets", "250 Hz"], ["measured joints", "motor state"], h=76)
+    link(850, "radio", "EGM", "UDP 6515", [("targets", "250 Hz")], [("joints", "250 Hz"), ("motor state",)])
 
-    s.pane(P, 980, PW, 118, "ABB OmniCore, GoFa CRB 15000", "abb", "RobotWare 7.20")
-    s.card(A, 1034, CW, 52, "file-code", "RAPID", "one loop in joint EGM")
-    s.card(B, 1034, CW, 52, "shield", "SafeMove", "independent of MetaMove")
+    s.pane(P, 922, PW, 138, "ABB OmniCore", "abb", "GoFa CRB 15000")
+    s.card(A, 982, CW, H, "file-code", "RAPID loop")
+    s.card(B, 982, CW, H, "shield", "SafeMove", "independent")
     return s
 
 
 def speed_scaling(theme: str) -> Svg:
-    s = Svg(W, 356, theme, "Speed factor over distance: zero up to 1.1 m, rising linearly to the set maximum at 2.5 m")
-    s.pane(14, 14, W - 28, 328, "Speed follows the distance", "ruler")
-    x0, y0, y1 = 72, 262, 96
+    s = Svg(W, 324, theme, "Speed factor over distance: zero up to 1.1 m, rising linearly to the set maximum at 2.5 m")
+    s.pane(14, 14, W - 28, 296, "Speed by distance", "ruler")
+    x0, y0, y1 = 72, 262, 92
     px = lambda d: x0 + d * 134          # noqa: E731
     s.rect(px(0), y1, px(1.1) - px(0), y0 - y1, fill=s.c["card"], stroke=s.c["card_line"], r=0)
     s.path(f"M{x0} {y0} H{px(3.4)}", "back", 1.5)
     s.path(f"M{x0} {y0} V{y1 - 10}", "back", 1.5)
     s.path(f"M{px(2.5)} {y1} V{y0}", "back", 1, dashed=True)
     s.path(f"M{px(0)} {y0} H{px(1.1)} L{px(2.5)} {y1} H{px(3.4)}", "go", 3)
-    s.icon("hand", px(0.55) - 12, 128, 24, "stop")
-    s.text(px(0.55), 178, "Stop", 17, "stop", 650, "middle")
-    s.text(px(0.55), 199, "at once, no ramp", 15, "muted", anchor="middle")
-    s.text(px(1.6), 122, "Slower", 16, "strong", 600, "middle")
-    s.text(px(1.6), 143, "when closer", 15, "muted", anchor="middle")
-    s.text(px(2.96), 132, "Full speed", 16, "strong", 600, "middle")
-    s.text(px(2.96), 153, "up to the limit", 15, "muted", anchor="middle")
-    for d, t in ((0, "0 m"), (1.1, "1.1 m"), (2.5, "2.5 m")):
-        s.text(px(d), y0 + 23, t, 15, "strong", anchor="middle")
-    s.text(px(3.4), y0 + 23, "distance", 15, "muted", anchor="end")
-    s.text(x0 - 9, y0 + 5, "0", 15, "muted", anchor="end")
-    s.text(x0 - 9, y1 + 6, "max", 15, "muted", anchor="end")
-    s.text(30, 322, "No distance for 0.5 s (headset off, tracking lost): the robot stops.", 15, "muted")
+    s.icon("hand", px(0.55) - 14, 138, 28, "stop")
+    s.text(px(0.55), 192, "Stop", CARD, "stop", 600, "middle")
+    s.text(px(1.62), 136, "Slower", CARD, "strong", 600, "middle")
+    s.text(px(2.96), 136, "Full speed", CARD, "strong", 600, "middle")
+    for d, t in ((1.1, "1.1 m"), (2.5, "2.5 m")):
+        s.text(px(d), y0 + 26, t, 17, "strong", 700, "middle")
+    s.text(x0, y0 + 25, "0", DETAIL, "muted", anchor="middle")
+    s.text(px(3.4), y0 + 25, "distance", DETAIL, "muted", anchor="end")
+    s.text(x0 - 9, y1 + 6, "max", DETAIL, "muted", anchor="end")
     return s
 
 
 def modes(theme: str) -> Svg:
-    s = Svg(W, 326, theme, "Two modes: AUTO drives the taught path with distance scaling, MANUAL moves only after OK")
+    s = Svg(W, 340, theme, "Two modes: AUTO drives the taught path with distance scaling, MANUAL moves only after OK")
     for x, title, logo, steps in (
-            (14, "AUTO", "repeat", (("mouse-pointer-click", "Press Automatik", "nothing moves before"),
-                                    ("house", "Home, then path", "taught points, loop"),
-                                    ("ruler", "Distance", "sets the speed"))),
-            (287, "MANUAL", "hand-grab", (("ghost", "Drag the ghost", "the robot stands still"),
-                                          ("move-3d", "Check", "IK, working area"),
-                                          ("square-check", "Press OK", "straight line, then hold")))):
-        s.pane(x, 14, 259, 298, title, logo)
+            (14, "AUTO", "repeat", (("mouse-pointer-click", "Press Automatik", ""),
+                                    ("house", "Drive home", ""),
+                                    ("route", "Run the path", "speed by distance"))),
+            (287, "MANUAL", "hand-grab", (("ghost", "Drag the ghost", "robot stands still"),
+                                          ("move-3d", "Check the pose", ""),
+                                          ("square-check", "Press OK", "robot moves")))):
+        s.pane(x, 14, 259, 312, title, logo)
         for i, (icon, a, b) in enumerate(steps):
-            y = 68 + i * 82
-            s.card(x + 10, y, 239, 60, icon, a, b, key=i == (0 if title == "AUTO" else 2))
+            y = 74 + i * 87
+            s.card(x + 10, y, 239, 64, icon, a, b, key=i == (0 if title == "AUTO" else 2))
             if i:
-                s.arrow([(x + 129, y - 22), (x + 129, y)])
+                s.arrow([(x + 129, y - 23), (x + 129, y)])
     return s
 
 
