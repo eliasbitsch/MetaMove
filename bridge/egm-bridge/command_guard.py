@@ -71,7 +71,7 @@ class CommandGuard:
 
 
 class EgmSourceFilter:
-    """Only the robot controller may feed the bridge. EGM is plain UDP on 6511: any
+    """Only the robot controller may feed the bridge. EGM is plain UDP: any
     host on the LAN could otherwise inject EgmRobot packets, which become
     /joint_states (MoveIt plans from them) and the pose the guard compares against.
     Pins ``robot_ip`` if given, else the first sender (ip and port). The controller may

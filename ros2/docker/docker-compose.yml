@@ -6,16 +6,11 @@
 #
 # Usage (from repo root):
 #   docker compose -f ros2/docker/docker-compose.yml build
-#   docker compose -f ros2/docker/docker-compose.yml run --rm ros2
+#   docker compose -f ros2/docker/docker-compose.yml run --rm --service-ports ros2
 #
-# Windows notes:
-#   * Docker Desktop on Windows does NOT support network_mode: host.
-#     EGM UDP inbound is port-published (6511/udp). RWS outbound (HTTPS 443)
-#     works out of the box.
-#   * For RViz on Windows, use WSLg (WSL2 + Docker Desktop's WSL backend) or
-#     run the container inside WSL2 and set DISPLAY=:0.
-#   * For lowest EGM latency on Windows, prefer running this container inside
-#     WSL2 with mirrored networking (.wslconfig: networkingMode=mirrored).
+# Run it from WSL2 on Windows (Docker Engine inside WSL2, .wslconfig networkingMode=mirrored).
+# EGM does not go through this container: the EGM bridge runs next to it and talks to
+# rosbridge on port 9090 (bridge/egm-bridge/README.md).
 
 name: metamove-ros2
 
@@ -27,25 +22,16 @@ x-ros2-common: &ros2-common
   hostname: metamove-ros2
   stdin_open: true
   tty: true
-  # Controller login (GOFA_USER / GOFA_PASS), git-ignored: docs/local-secrets.md
-  env_file:
-    - path: ../../secrets.local.env
-      required: false
   environment:
     - ROS_DOMAIN_ID=42
     - RMW_IMPLEMENTATION=rmw_fastrtps_cpp
-    - METAMOVE_RWS_IP=192.168.125.1
-    - METAMOVE_RWS_PORT=443
-    - METAMOVE_EGM_PORT=6511
     - METAMOVE_AUTOBUILD=1
     - DISPLAY=${DISPLAY:-:0}
     - QT_X11_NO_MITSHM=1
   ports:
-    # 6511/udp NOT mapped — Unity Editor / native Unity Bridge binds it on Windows.
-    # Container only needs TCP back-channels for ROS↔Unity glue.
     - "${FOXGLOVE_HOST_PORT:-8765}:8765/tcp"   # foxglove-bridge (optional web viz); override if 8765 is taken
-    - "9090:9090/tcp"            # rosbridge_websocket (Jarvis tool-call path)
-    - "10000:10000/tcp"          # ros-tcp-endpoint (Unity ROSConnection)
+    - "9090:9090/tcp"            # rosbridge_websocket (EGM bridge, consoles)
+    - "10000:10000/tcp"          # ros-tcp-endpoint (headset)
   volumes:
     # ---- Source tree (host → container) ---------------------------------
     - ../abb_ros2_msgs:/opt/metamove_ws/src/abb_ros2_msgs
@@ -76,11 +62,6 @@ services:
     <<: *ros2-common
     command: ros2 launch metamove_bridge metamove_real.launch.py
     restart: unless-stopped
-
-  # Bridge only (headless)
-  bridge:
-    <<: *ros2-common
-    command: ros2 launch metamove_bridge bridge.launch.py
 
   # RViz only, attached to same domain
   rviz:

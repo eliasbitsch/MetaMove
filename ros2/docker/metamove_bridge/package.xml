@@ -1,10 +1,9 @@
 <?xml version="1.0"?>
 <package format="3">
   <name>metamove_bridge</name>
-  <version>0.1.0</version>
-  <description>Thin ROS2 bridge around ABB RWS + EGM for MetaMove. Mirrors state
-    to topics, exposes demo/control services. Motion path stays direct
-    Unity↔EGM; this bridge is for CLI debug, bag recording, and orchestration.</description>
+  <version>1.1.0</version>
+  <description>MetaMove ROS 2 nodes: trajectory relay to the EGM bridge, distance-based speed
+    scaling, waypoint playback, preview and confirm, robot status for the headset.</description>
   <maintainer email="eliasbitsch@hotmail.com">Elias Bitsch</maintainer>
   <license>Apache-2.0</license>
 
@@ -13,10 +12,8 @@
   <depend>std_srvs</depend>
   <depend>sensor_msgs</depend>
   <depend>geometry_msgs</depend>
-  <depend>diagnostic_msgs</depend>
   <depend>tf2_ros</depend>
   <depend>moveit_msgs</depend>
-  <exec_depend>octomap_server</exec_depend>
   <exec_depend>python3-numpy</exec_depend>
   <exec_depend>python3-yaml</exec_depend>
 

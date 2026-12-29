@@ -1,7 +1,7 @@
 """
 Minimal EGM identity-echo bridge for ABB SM Add-In v2.0 + GoFa CRB 15000.
 
-Binds UDP :6511 (or configurable) on Windows host. Receives `EgmRobot`
+Binds UDP :6515 (--port) on Windows host. Receives `EgmRobot`
 feedback packets from the controller (joint feedback at 250 Hz) and replies
 with `EgmSensor` correction packets that echo current joints back as the
 target — no motion, but the controller sees a live sensor and EGMRunJoint
@@ -42,7 +42,7 @@ def compute_target_joints(current: list[float]) -> list[float]:
 def main() -> int:
     ap = argparse.ArgumentParser()
     ap.add_argument("--host", default="0.0.0.0")
-    ap.add_argument("--port", type=int, default=6511)
+    ap.add_argument("--port", type=int, default=6515)
     ap.add_argument("--verbose", "-v", action="store_true")
     args = ap.parse_args()
 

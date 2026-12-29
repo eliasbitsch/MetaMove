@@ -94,8 +94,8 @@ def main() -> int:
     global last_feedback_deg
     ap = argparse.ArgumentParser()
     ap.add_argument("--host", default="0.0.0.0")
-    ap.add_argument("--port", type=int, default=6511)
-    ap.add_argument("--rosbridge-host", default="192.168.125.99")
+    ap.add_argument("--port", type=int, default=6515)
+    ap.add_argument("--rosbridge-host", default="127.0.0.1")
     ap.add_argument("--rosbridge-port", type=int, default=9090)
     ap.add_argument("--verbose", "-v", action="store_true")
     ap.add_argument("--arm-tol-deg", type=float, default=2.0,

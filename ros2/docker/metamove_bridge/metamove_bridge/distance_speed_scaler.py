@@ -136,12 +136,12 @@ class DistanceSpeedScaler(Node):
         # below for the SetParameters service); value-only ctor infers BOOL.
         self.set_parameters([rclpy.Parameter('enabled', value=on)])
         self.get_logger().info(
-            f"scaling_enabled <- {'AUTO' if on else 'MANUELL'} (Quest-Toggle)")
+            f"scaling_enabled <- {'AUTO' if on else 'MANUAL'} (Quest-Toggle)")
         if was_on and not on and bool(self.get_parameter('home_on_manual').value):
             # MANUAL always starts from HOME (J5 90 deg): a known, collision-free pose for
             # the grab preview instead of wherever the path stopped. Only on the switch -
             # the headset repeats its mode every few seconds.
-            self.get_logger().info('MANUELL -> HOME (Startpose fuer die Vorschau)')
+            self.get_logger().info('MANUAL -> HOME (start pose for the preview)')
             self._on_go_home(Bool(data=True))
 
     def _on_start_path(self, msg: Bool) -> None:
@@ -171,7 +171,7 @@ class DistanceSpeedScaler(Node):
             self._home_cli.call_async(Trigger.Request())
             self.get_logger().info('HOME angefordert (Quest-Button) -> /dpp_playback/home')
         else:
-            self.get_logger().warn('HOME: /dpp_playback/home nicht bereit')
+            self.get_logger().warn('HOME: /dpp_playback/home not ready')
 
     def _publish_state(self, enabled: bool, override: bool, stale: bool, raw) -> None:
         self._state_pub.publish(String(data=json.dumps({
@@ -221,7 +221,7 @@ class DistanceSpeedScaler(Node):
             if desired_paused != self._was_paused and cli.service_is_ready():
                 self._was_paused = desired_paused
                 cli.call_async(Trigger.Request())
-                reason = 'MANUELL (IK)' if not enabled else 'keine Distanz (Brille ab?)'
+                reason = 'MANUAL (IK)' if not enabled else 'no distance (headset off?)'
                 self.get_logger().info(
                     f'STOP — {reason} → Playback pausiert' if desired_paused
                     else 'WEITER — AUTO + Mensch da → Playback resumed')
@@ -236,7 +236,7 @@ class DistanceSpeedScaler(Node):
             now = time.monotonic()
             if now - self._log_t > 2.0:
                 self._log_t = now
-                self.get_logger().info('MANUELL (Skalierer aus)')
+                self.get_logger().info('MANUAL (scaler off)')
             self._last_sent = None
             self._dist_filt = None
             return
@@ -295,7 +295,7 @@ class DistanceSpeedScaler(Node):
         if self._set_live_speed(0.0):
             sent.append('live_speed 0')
         self.get_logger().warn(
-            f"STOP - MANUELL und keine Distanz (Brille ab?) -> {', '.join(sent) or 'nichts erreichbar!'}")
+            f"STOP - MANUAL and no distance (headset off?) -> {', '.join(sent) or 'nothing reachable!'}")
 
     def _set_live_speed(self, v: float) -> bool:
         if not self.param_cli.service_is_ready():

@@ -39,16 +39,14 @@ if [ -t 0 ]; then
 -------------------------------------------------------------
  MetaMove ROS2 Jazzy
    Workspace:   ${WS}
-   RWS target:  ${METAMOVE_RWS_IP}:${METAMOVE_RWS_PORT}
-   EGM port:    ${METAMOVE_EGM_PORT}/udp
    Domain:      ${ROS_DOMAIN_ID}
  Quick debug:
    colcon build --symlink-install     # rebuild after source edits
    ros2 topic list
    ros2 topic echo /joint_states
    ros2 topic hz   /joint_states
-   ros2 launch metamove_bridge bridge.launch.py
-   ros2 service call /metamove/run_demo std_srvs/srv/Trigger
+   ros2 launch metamove_bridge metamove_sim_playback.launch.py   # no robot needed
+   ros2 launch metamove_bridge metamove_real.launch.py           # real GoFa
 -------------------------------------------------------------
 EOF
 fi

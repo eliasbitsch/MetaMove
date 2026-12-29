@@ -107,7 +107,7 @@ def main() -> int:
         sub.unsubscribe()
         ros.terminate()
 
-    print("fertig — Teleop übernimmt wieder (servo hold).")
+    print("done - teleop takes over again (servo hold).")
     return 0
 
 

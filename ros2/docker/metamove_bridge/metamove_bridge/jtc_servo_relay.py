@@ -3,7 +3,7 @@ through the PROVEN servo/EGM path: interpolated joint positions are published
 to /servo_node/commands (radians), which the Windows EGM bridge forwards as
 EGM joint corrections.
 
-Unlike jtc_egm_stub.py this owns NO UDP socket — the Windows bridge keeps the
+It owns NO UDP socket — the Windows bridge keeps the
 EGM session; we just feed it targets. moveit_servo is paused during execution
 (its 50 Hz hold-position publishing would fight the replay) and resumed after.
 

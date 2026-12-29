@@ -5,7 +5,7 @@
 # Prints AXIS_OK / AXIS_MISMATCH; exit code 0 / 1.
 param(
     [string]$Container = 'metamove-ros2-ros2-1',
-    [string]$UnityExe = 'C:\Program Files\Unity\Hub\Editor\6000.3.23f1\Editor\Unity.exe'
+    [string]$UnityExe = 'C:\Program Files\Unity\Hub\Editor\6000.3.27f2\Editor\Unity.exe'
 )
 $ErrorActionPreference = 'Stop'
 $here = $PSScriptRoot

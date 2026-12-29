@@ -253,7 +253,7 @@ class DppPlayback(Node):
             if self._goal_handle is not None:
                 self._goal_handle.cancel_goal_async()
         resp.success = True
-        resp.message = 'homing — fahre zu [0,0,0,0,90,0] und bleibe stehen'
+        resp.message = 'homing - driving to [0,0,0,0,90,0], then waiting'
         return resp
 
     def _build_goal(self, wp: dict) -> MoveGroup.Goal:
@@ -435,7 +435,7 @@ class DppPlayback(Node):
                 # The home request itself bumped the generation; only a later
                 # pause/stop/home may cancel this move.
                 gen = self._cancel_gen
-                self.get_logger().info('HOME — fahre zu [0,0,0,0,90,0] und bleibe stehen')
+                self.get_logger().info('HOME - driving to [0,0,0,0,90,0], then waiting')
                 self._state, self._wp_name = 'homing', 'HOME'
                 self._execute_one({'name': 'HOME',
                                    'joints': [0.0, 0.0, 0.0, 0.0, 1.5707963, 0.0]}, gen)
@@ -446,7 +446,7 @@ class DppPlayback(Node):
                 time.sleep(0.2)
                 continue
             if self._restart:
-                self.get_logger().info('START via HOME - fahre zu [0,0,0,0,90,0], dann ab dem ersten Wegpunkt')
+                self.get_logger().info('START via HOME - driving to [0,0,0,0,90,0], then from the first waypoint')
                 self._state, self._wp_name = 'homing', 'HOME'
                 ok = self._execute_one({'name': 'HOME',
                                         'joints': [0.0, 0.0, 0.0, 0.0, 1.5707963, 0.0]}, gen)

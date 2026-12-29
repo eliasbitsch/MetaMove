@@ -8,7 +8,7 @@ Chain:
 
 Brings up: rsp + move_group + ros_tcp_endpoint + rosbridge + fake_jsp
            + jtc_servo_relay (the MoveIt execution controller)
-           + dpp_playback (loops the 5 taught waypoints from dpp_waypoints.yaml)
+           + dpp_playback (loops the taught waypoints from dpp_waypoints.yaml)
 
 distance_speed_scaler is layered on top later (sets jtc_servo_relay.live_speed from
 the Quest distance). Here live_speed stays 1.0 = full speed so playback is visible.

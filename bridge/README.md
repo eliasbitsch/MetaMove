@@ -1,8 +1,9 @@
-# bridge/
+# EGM bridge
 
-Windows-Host-Bridge zwischen Quest/Unity und dem echten GoFa-Roboter über EGM.
+The process between ROS and the OmniCore controller. It runs next to the ROS container, not inside it: WSL2 does not
+deliver incoming UDP reliably to Linux programs.
 
-| Verzeichnis | Zweck |
+| Path | Contents |
 |---|---|
-| [egm-bridge/](egm-bridge/) | EGM/UDP-Bridge + Operator-Konsolen (Joint/Pose-Teleop, Playback, Speed-Relay) |
-| [egm-mock/](egm-mock/) | EGM-Mock (Python UDP, voller Proto-Roundtrip) für Tests ohne echten Roboter |
+| [`egm-bridge/`](egm-bridge/) | The bridge, its command guard and operator tools |
+| [`egm-mock/`](egm-mock/) | `egm.proto`, the generated Python module, and an EGM echo server for tests without a robot |

@@ -18,8 +18,6 @@ ENV WS=/opt/metamove_ws
 RUN apt-get update && apt-get install -y --no-install-recommends \
         build-essential git cmake python3-pip python3-colcon-common-extensions \
         python3-rosdep python3-vcstool \
-        libpoco-dev libprotobuf-dev protobuf-compiler \
-        libcurl4-openssl-dev libssl-dev \
         ros-jazzy-moveit \
         ros-jazzy-moveit-servo ros-jazzy-moveit-ros-control-interface \
         ros-jazzy-rviz2 \
@@ -31,12 +29,8 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
         ros-jazzy-foxglove-bridge \
         ros-jazzy-rosbridge-suite \
         ros-jazzy-ros-testing \
-        ros-jazzy-octomap ros-jazzy-octomap-msgs \
-        ros-jazzy-octomap-server ros-jazzy-octomap-rviz-plugins \
         iputils-ping iproute2 curl jq tmux nano \
     && rm -rf /var/lib/apt/lists/*
-
-RUN pip3 install --no-cache-dir --break-system-packages requests websockets
 
 # Unity ↔ ROS2 bridge for Quest3 hand-pose teleop. Built into a separate
 # install prefix so it's sourced alongside the workspace.
@@ -59,9 +53,6 @@ RUN . /opt/ros/jazzy/setup.sh && rosdep update --rosdistro=jazzy || true
 # ---------------------------------------------------------------------------
 ENV ROS_DOMAIN_ID=42
 ENV RMW_IMPLEMENTATION=rmw_fastrtps_cpp
-ENV METAMOVE_RWS_IP=192.168.125.1
-ENV METAMOVE_RWS_PORT=443
-ENV METAMOVE_EGM_PORT=6511
 # Set to 1 to auto-run `colcon build` on container start if install/ is missing
 ENV METAMOVE_AUTOBUILD=1
 
