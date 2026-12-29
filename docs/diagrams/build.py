@@ -21,15 +21,16 @@ MONO = "ui-monospace, SFMono-Regular, Consolas, 'Liberation Mono', monospace"
 W = 560          # drawing units; with 15 units as the smallest text it stays readable on a phone
 SHOWN = 620      # natural width in pixels
 
+# Neutral greys only. Colour comes from the logos, and red marks the stop.
 THEMES = {
-    "light": dict(canvas=None, canvas_line=None, pane="#f6f8fa", pane_line="#d8dee4", card="#ffffff",
-                  card_line="#dfe4ea", tile="#eef2f5", strong="#1b2027", muted="#59636e", line="#7c8792",
-                  accent="#0f766e", stop="#b42318", shadow="#1f2933", s1=0.10, s2=0.07,
-                  meta="#0467df", unity="#1b2027", docker="#1d7fd0", ros="#22314e", python="#3776ab", abb="#ff000f"),
-    "dark": dict(canvas="#0b0e13", canvas_line="#262d36", pane="#141920", pane_line="#29313a", card="#1f262e",
-                 card_line="#353e49", tile="#2b343e", strong="#eef1f4", muted="#a9b3be", line="#8491a0",
-                 accent="#5cc4b8", stop="#ff8f85", shadow="#000000", s1=0.45, s2=0.30,
-                 meta="#2b93ff", unity="#ffffff", docker="#2496ed", ros="#ffffff", python="#ffd43b", abb="#ff2a36"),
+    "light": dict(canvas=None, canvas_line=None, pane="#f6f6f6", pane_line="#d9d9d9", card="#ffffff",
+                  card_line="#dcdcdc", key="#ececec", key_line="#8c8c8c", strong="#1f1f1f", muted="#5e5e5e",
+                  glyph="#4a4a4a", go="#2b2b2b", back="#8a8a8a", stop="#b42318",
+                  meta="#0467df", unity="#1f1f1f", docker="#1d7fd0", ros="#22314e", linux="#1f1f1f", abb="#ff000f"),
+    "dark": dict(canvas="#0e0e0e", canvas_line="#2a2a2a", pane="#161616", pane_line="#2c2c2c", card="#1f1f1f",
+                 card_line="#363636", key="#2d2d2d", key_line="#7a7a7a", strong="#f0f0f0", muted="#adadad",
+                 glyph="#cfcfcf", go="#e2e2e2", back="#8c8c8c", stop="#f0776c",
+                 meta="#2b93ff", unity="#ffffff", docker="#2496ed", ros="#ffffff", linux="#ffffff", abb="#ff2a36"),
 }
 
 
@@ -38,58 +39,57 @@ class Svg:
         self.w, self.h, self.c, self.label = w, h, THEMES[theme], label
         self.parts: list[str] = []
 
-    def rect(self, x, y, w, h, kind="card", r=10, stroke=None, fill=None, sw=1):
+    def rect(self, x, y, w, h, kind="card", r=8, stroke=None, fill=None, sw=1):
         c = self.c
         fill = fill or c[kind]
         stroke = stroke or c[f"{kind}_line"]
-        flt = ' filter="url(#depth)"' if kind == "card" else ""
         self.parts.append(f'<rect x="{x}" y="{y}" width="{w}" height="{h}" rx="{r}" fill="{fill}" '
-                          f'stroke="{stroke}" stroke-width="{sw}"{flt}/>')
+                          f'stroke="{stroke}" stroke-width="{sw}"/>')
 
     def text(self, x, y, s, size=14, color="strong", weight=400, anchor="start", mono=False):
         self.parts.append(f'<text x="{x}" y="{y}" font-family="{MONO if mono else FONT}" font-size="{size}" '
                           f'font-weight="{weight}" fill="{self.c.get(color, color)}" text-anchor="{anchor}">'
                           f'{escape(s)}</text>')
 
-    def icon(self, name, x, y, size, color="strong"):
-        """Embeds an icon from icons/: logos are filled shapes, the other glyphs are lines."""
+    def icon(self, name, x, y, size, color="glyph"):
+        """Embeds an icon from icons/. Files with colours of their own keep them."""
         raw = (HERE / "icons" / f"{name}.svg").read_text(encoding="utf-8")
         body = re.sub(r"<!--.*?-->|<title>.*?</title>", "", raw, flags=re.S)
         body = re.sub(r"\s+", " ", re.search(r"<svg[^>]*>(.*)</svg>", body, re.S)[1]).strip()
+        box = float(re.search(r'viewBox="0 0 (\d+)', raw)[1])
         col = self.c.get(color, color)
-        paint = (f'fill="none" stroke="{col}" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"'
-                 if 'stroke="currentColor"' in raw else f'fill="{col}"')
-        self.parts.append(f'<g transform="translate({x} {y}) scale({size / 24:.4g})" {paint}>{body}</g>')
+        if 'stroke="currentColor"' in raw:
+            paint = f' fill="none" stroke="{col}" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"'
+        else:
+            paint = "" if "fill=" in body else f' fill="{col}"'
+        self.parts.append(f'<g transform="translate({x:.4g} {y:.4g}) scale({size / box:.4g})"{paint}>{body}</g>')
 
-    def tile(self, name, x, y, size=36, color="accent"):
-        self.parts.append(f'<rect x="{x}" y="{y}" width="{size}" height="{size}" rx="9" fill="{self.c["tile"]}"/>')
-        g = size * 0.58
-        self.icon(name, x + (size - g) / 2, y + (size - g) / 2, g, color)
+    def card(self, x, y, w, h, icon, title, sub, key=False, mono=False):
+        """Glyph on the left, title and one line of explanation. key: the card that matters most."""
+        self.rect(x, y, w, h, fill=self.c["key"] if key else None, stroke=self.c["key_line"] if key else None)
+        self.icon(icon, x + 14, y + h / 2 - 12, 24)
+        self.text(x + 51, y + h / 2 - 4, title, 15 if mono else 16, weight=600, mono=mono)
+        self.text(x + 51, y + h / 2 + 16, sub, 15, "muted")
 
-    def card(self, x, y, w, h, icon, title, sub, accent=False, mono=False):
-        """Glyph on the left, title and one line of explanation."""
-        self.rect(x, y, w, h, stroke=self.c["accent"] if accent else None, sw=1.5 if accent else 1)
-        self.tile(icon, x + 11, y + (h - 36) / 2)
-        self.text(x + 57, y + h / 2 - 4, title, 15 if mono else 16, weight=600, mono=mono)
-        self.text(x + 57, y + h / 2 + 16, sub, 15, "muted")
-
-    def pane(self, x, y, w, h, title, logo=None, side="", side_logo=None):
-        self.rect(x, y, w, h, "pane", r=14)
+    def pane(self, x, y, w, h, title, logo=None, side="", side_logos=()):
+        self.rect(x, y, w, h, "pane", r=12)
         if logo:
-            self.tile(logo, x + 13, y + 11, 34, logo if logo in self.c else "accent")
-        self.text(x + (58 if logo else 16), y + 34, title, 18, weight=650)
+            self.icon(logo, x + 16, y + 14, 28, logo if logo in self.c else "glyph")
+        self.text(x + (56 if logo else 16), y + 34, title, 18, weight=650)
+        right = x + w - 16
+        for name in reversed(side_logos):
+            self.icon(name, right - 21, y + 18, 21, name if name in self.c else "glyph")
+            right -= 30
         if side:
-            self.text(x + w - 16, y + 34, side, 15, "muted", anchor="end")
-        if side_logo:
-            self.icon(side_logo, x + w - 16 - 7.4 * len(side) - 27, y + 18, 21, side_logo)
+            self.text(right, y + 34, side, 15, "muted", anchor="end")
 
-    def arrow(self, pts, color="line", dashed=False, sw=2):
+    def arrow(self, pts, color="go", dashed=False, sw=2):
         d = "M" + " L".join(f"{x} {y}" for x, y in pts)
         dash = ' stroke-dasharray="5 5"' if dashed else ""
         self.parts.append(f'<path d="{d}" fill="none" stroke="{self.c[color]}" stroke-width="{sw}" '
                           f'stroke-linejoin="round" marker-end="url(#a-{color})"{dash}/>')
 
-    def path(self, d, color="accent", sw=2.5, dashed=False, fill="none"):
+    def path(self, d, color="go", sw=2.5, dashed=False, fill="none"):
         dash = ' stroke-dasharray="4 5"' if dashed else ""
         self.parts.append(f'<path d="{d}" fill="{fill}" stroke="{self.c[color]}" stroke-width="{sw}" '
                           f'stroke-linecap="round" stroke-linejoin="round"{dash}/>')
@@ -99,15 +99,12 @@ class Svg:
         marks = "".join(
             f'<marker id="a-{k}" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="7" markerHeight="7" '
             f'orient="auto-start-reverse"><path d="M0 1 L9 5 L0 9 z" fill="{c[k]}"/></marker>'
-            for k in ("line", "accent", "stop"))
-        back = (f'<rect x="0.5" y="0.5" width="{self.w - 1}" height="{self.h - 1}" rx="18" fill="{c["canvas"]}" '
+            for k in ("go", "back"))
+        back = (f'<rect x="0.5" y="0.5" width="{self.w - 1}" height="{self.h - 1}" rx="14" fill="{c["canvas"]}" '
                 f'stroke="{c["canvas_line"]}"/>' if c["canvas"] else "")
         return (f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 {self.w} {self.h}" width="{SHOWN}" '
                 f'height="{round(self.h * SHOWN / self.w)}" role="img" aria-label="{escape(self.label, {chr(34): "&quot;"})}">'
-                f'<defs>{marks}<filter id="depth" x="-10%" y="-20%" width="120%" height="150%">'
-                f'<feDropShadow dx="0" dy="1" stdDeviation="1" flood-color="{c["shadow"]}" flood-opacity="{c["s1"]}"/>'
-                f'<feDropShadow dx="0" dy="3" stdDeviation="5" flood-color="{c["shadow"]}" flood-opacity="{c["s2"]}"/>'
-                f'</filter></defs>' + back + "".join(self.parts) + "</svg>\n")
+                f'<defs>{marks}</defs>' + back + "".join(self.parts) + "</svg>\n")
 
 
 def architecture(theme: str) -> Svg:
@@ -119,44 +116,44 @@ def architecture(theme: str) -> Svg:
     down, up = 184, 376
 
     def link(y, icon, name, port, down_lines, up_lines, h=88):
-        s.arrow([(down, y), (down, y + h)], "accent")
-        s.arrow([(up, y + h), (up, y)], "line")
-        s.icon(icon, W / 2 - 11, y + 7, 22, "accent")
+        s.arrow([(down, y), (down, y + h)])
+        s.arrow([(up, y + h), (up, y)], "back", dashed=True)
+        s.icon(icon, W / 2 - 11, y + 7, 22)
         s.text(W / 2, y + 48, name, 16, "strong", 600, "middle")
         s.text(W / 2, y + 68, port, 15, "muted", anchor="middle")
         for x, lines, anchor, color in ((down - 14, down_lines, "end", "strong"), (up + 14, up_lines, "start", "muted")):
             for i, ln in enumerate(lines):
                 s.text(x, y + h / 2 + 5 + 20 * (i - (len(lines) - 1) / 2), ln, 15, color, anchor=anchor)
 
-    s.pane(P, 14, PW, 172, "Meta Quest 3", "meta", "Unity 6", "unity")
+    s.pane(P, 14, PW, 172, "Meta Quest 3", "meta", "Unity 6", ("unity",))
     for i, (icon, title, sub) in enumerate((("ruler", "Head distance", "to the robot base"),
                                             ("ghost", "Ghost robot", "drag, press OK"),
                                             ("gauge", "HUD", "speed, reason"))):
         x = 28 + i * 171
         s.rect(x, 72, 162, 100)
-        s.tile(icon, x + 63, 81)
+        s.icon(icon, x + 68, 86, 26)
         s.text(x + 81, 138, title, 16, weight=600, anchor="middle")
         s.text(x + 81, 159, sub, 15, "muted", anchor="middle")
 
     link(186, "cable", "ROS-TCP", "TCP 10000", ["distance 20 Hz", "ghost, OK", "start, home"],
          ["joints 50 Hz", "speed factor", "status, reason"])
 
-    s.pane(P, 274, PW, 408, "ROS 2 Jazzy", "ros", "Docker", "docker")
+    s.pane(P, 274, PW, 408, "ROS 2 Jazzy", "ros", "Docker", ("docker",))
     s.card(A, 332, CW, 62, "repeat", "dpp_playback", "AUTO: taught path", mono=True)
     s.card(B, 332, CW, 62, "square-check", "preview_confirm", "MANUAL: after OK", mono=True)
-    s.arrow([(151, 394), (151, 422)], "accent")
-    s.arrow([(409, 394), (409, 422)], "accent")
+    s.arrow([(151, 394), (151, 422)])
+    s.arrow([(409, 394), (409, 422)])
     s.card(A, 422, FULL, 62, "route", "MoveIt 2", "plans the path, solves IK, checks for collisions")
     s.card(A, 512, CW, 62, "ruler", "distance_speed_scaler", "0 at 1.1 m, full 2.5 m", mono=True)
-    s.arrow([(409, 484), (409, 606)], "accent")
+    s.arrow([(409, 484), (409, 606)])
     s.text(423, 549, "trajectory", 15, "muted")
-    s.arrow([(151, 574), (151, 606)], "accent")
+    s.arrow([(151, 574), (151, 606)])
     s.text(165, 595, "live_speed 0..1", 15, "muted")
-    s.card(A, 606, FULL, 62, "timer", "jtc_servo_relay", "plays it at live_speed, tool at most 0.38 m/s", accent=True, mono=True)
+    s.card(A, 606, FULL, 62, "timer", "jtc_servo_relay", "plays it at live_speed, tool at most 0.38 m/s", key=True, mono=True)
 
     link(682, "plug", "rosbridge", "WebSocket 9090", ["joint targets", "50 Hz"], ["joint states 50 Hz", "bridge status"])
 
-    s.pane(P, 770, PW, 134, "EGM bridge", "python", "Windows or Linux")
+    s.pane(P, 770, PW, 134, "EGM bridge", "python", "Windows and Linux", ("windows", "linux"))
     s.card(A, 828, CW, 62, "shield-check", "Command guard", "blocks jumps, old data")
     s.card(B, 828, CW, 62, "lock", "Hold", "no command: same pose")
 
@@ -174,10 +171,10 @@ def speed_scaling(theme: str) -> Svg:
     x0, y0, y1 = 72, 262, 96
     px = lambda d: x0 + d * 134          # noqa: E731
     s.rect(px(0), y1, px(1.1) - px(0), y0 - y1, fill=s.c["card"], stroke=s.c["card_line"], r=0)
-    s.path(f"M{x0} {y0} H{px(3.4)}", "line", 1.5)
-    s.path(f"M{x0} {y0} V{y1 - 10}", "line", 1.5)
-    s.path(f"M{px(2.5)} {y1} V{y0}", "line", 1, dashed=True)
-    s.path(f"M{px(0)} {y0} H{px(1.1)} L{px(2.5)} {y1} H{px(3.4)}", "accent", 3)
+    s.path(f"M{x0} {y0} H{px(3.4)}", "back", 1.5)
+    s.path(f"M{x0} {y0} V{y1 - 10}", "back", 1.5)
+    s.path(f"M{px(2.5)} {y1} V{y0}", "back", 1, dashed=True)
+    s.path(f"M{px(0)} {y0} H{px(1.1)} L{px(2.5)} {y1} H{px(3.4)}", "go", 3)
     s.icon("hand", px(0.55) - 12, 128, 24, "stop")
     s.text(px(0.55), 178, "Stop", 17, "stop", 650, "middle")
     s.text(px(0.55), 199, "at once, no ramp", 15, "muted", anchor="middle")
@@ -206,9 +203,9 @@ def modes(theme: str) -> Svg:
         s.pane(x, 14, 259, 298, title, logo)
         for i, (icon, a, b) in enumerate(steps):
             y = 68 + i * 82
-            s.card(x + 10, y, 239, 60, icon, a, b, accent=i == (0 if title == "AUTO" else 2))
+            s.card(x + 10, y, 239, 60, icon, a, b, key=i == (0 if title == "AUTO" else 2))
             if i:
-                s.arrow([(x + 129, y - 22), (x + 129, y)], "accent")
+                s.arrow([(x + 129, y - 22), (x + 129, y)])
     return s
 
 
