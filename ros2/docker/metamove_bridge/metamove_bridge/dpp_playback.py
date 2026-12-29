@@ -93,6 +93,9 @@ class DppPlayback(Node):
         self._state = 'running'
         if bool(self.get_parameter('start_paused').value):
             self._paused, self._state = True, 'paused'
+        # start_paused: only an explicit /start begins the path. The scaler resumes the
+        # playback as soon as it sees the headset, which must not count as a start.
+        self._started = not self._paused
         self._wp_name = ''
         self._goal_handle = None
         self._goal_lock = threading.Lock()
@@ -195,6 +198,10 @@ class DppPlayback(Node):
             resp.success = True
             resp.message = 'already running'
             return resp
+        if not self._started:
+            resp.success = False
+            resp.message = 'path not started yet - press Automatik / Start'
+            return resp
         if self._go_home or self._state in ('homing', 'at_home', 'stopped'):
             # Home / Stop end the automatic path: only an explicit start (/start: headset
             # "Automatik", console Start) runs it again - not a headset put back on, not a
@@ -215,6 +222,7 @@ class DppPlayback(Node):
         # A Home that has not begun yet is dropped - the start drives HOME anyway, and
         # the pending one would leave the path paused at HOME.
         self._go_home = False
+        self._started = True
         self._restart = True
         self._stop = False
         self._paused = False
