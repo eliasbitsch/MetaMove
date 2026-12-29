@@ -129,3 +129,7 @@ unity-quest/Assets/Resources/PerformanceTestRun*
 unity-quest/Assets/StreamingAssets/
 unity-quest/Assets/StreamingAssets.meta
 unity-quest/Assets/XR/Temp*
+
+# Unity writes these user settings on every build
+/unity-quest/Assets/CompositionLayers/
+/unity-quest/Assets/CompositionLayers.meta
