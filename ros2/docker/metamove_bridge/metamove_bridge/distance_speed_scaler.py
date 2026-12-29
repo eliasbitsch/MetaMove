@@ -136,7 +136,7 @@ class DistanceSpeedScaler(Node):
         # below for the SetParameters service); value-only ctor infers BOOL.
         self.set_parameters([rclpy.Parameter('enabled', value=on)])
         self.get_logger().info(
-            f"scaling_enabled <- {'AUTO' if on else 'MANUAL'} (Quest-Toggle)")
+            f"scaling_enabled <- {'AUTO' if on else 'MANUAL'} (Quest toggle)")
         if was_on and not on and bool(self.get_parameter('home_on_manual').value):
             # MANUAL always starts from HOME (J5 90 deg): a known, collision-free pose for
             # the grab preview instead of wherever the path stopped. Only on the switch -
@@ -151,7 +151,7 @@ class DistanceSpeedScaler(Node):
         if self._start_cli.service_is_ready():
             self._start_cli.call_async(Trigger.Request())
             self._was_paused = False
-            self.get_logger().info('START angefordert (Quest Automatik) -> /dpp_playback/start (via HOME)')
+            self.get_logger().info('START requested (Quest AUTO button) -> /dpp_playback/start (via HOME)')
 
     def _on_max_speed(self, msg: Float32) -> None:
         v = min(1.0, max(0.1, float(msg.data)))
@@ -169,7 +169,7 @@ class DistanceSpeedScaler(Node):
             if not bool(self.get_parameter('enabled').value):
                 self._set_live_speed(float(self.get_parameter('max_speed').value))
             self._home_cli.call_async(Trigger.Request())
-            self.get_logger().info('HOME angefordert (Quest-Button) -> /dpp_playback/home')
+            self.get_logger().info('HOME requested (Quest button) -> /dpp_playback/home')
         else:
             self.get_logger().warn('HOME: /dpp_playback/home not ready')
 

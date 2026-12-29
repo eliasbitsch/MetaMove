@@ -8,3 +8,6 @@ docker compose -f ros2/docker/docker-compose.yml run --rm -v "$PWD":/repo ros2 b
 ```
 
 It opens the ports 9090, 10000 and 6515 inside the container. Never run it next to a live robot.
+
+The test needs about four free CPU cores. On a fully loaded PC the bridge loses packets, the robot holds its pose, and
+tests that wait for a motion fail.

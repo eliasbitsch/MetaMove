@@ -8,10 +8,10 @@ license. The license texts are next to the files.
 | Path | What | Origin | License |
 |---|---|---|---|
 | `ros2/abb_gofa_custom/abb_crb15000_support/` | URDF and meshes of the CRB 15000 | [ros-industrial/abb](https://github.com/ros-industrial/abb) (G.A. vd. Hoorn, Marco Palma) | Apache-2.0 |
-| `ros2/abb_gofa_custom/abb_crb15000_moveit/` | MoveIt configuration, changed for MetaMove | Michael Schebek, UAS Technikum Wien | BSD-3-Clause |
+| `ros2/abb_gofa_custom/abb_crb15000_moveit/` | MoveIt configuration, changed for MetaMove | Michael Schebek, UAS Technikum Wien | BSD-3-Clause, as declared in its `package.xml` |
 | `ros2/abb_ros2/abb_resources/` | Shared URDF materials | [PickNikRobotics/abb_ros2](https://github.com/PickNikRobotics/abb_ros2), ros-industrial (Levi Armstrong, SwRI) | Apache-2.0 |
 | `ros2/abb_ros2_msgs/` | ROS 2 messages for EGM and RWS, unchanged | [gbartyzel/abb_ros2_msgs](https://github.com/gbartyzel/abb_ros2_msgs), Copyright (c) 2020 ABB Schweiz AG | BSD-3-Clause |
-| `bridge/egm-mock/egm.proto` and `egm_pb2.py` generated from it, `unity-quest/Assets/MetaMove/Robot/PROTO/egm.proto` | EGM message definition | [ros-industrial/abb_libegm](https://github.com/ros-industrial/abb_libegm), Copyright (c) 2015 ABB Schweiz AG | BSD-3-Clause (`bridge/egm-mock/LICENSE.abb_libegm`) |
+| `bridge/egm-mock/egm.proto`, and `egm_pb2.py` generated from it | EGM message definition | [ros-industrial/abb_libegm](https://github.com/ros-industrial/abb_libegm), Copyright (c) 2015 ABB Schweiz AG | BSD-3-Clause (`bridge/egm-mock/LICENSE.abb_libegm`) |
 | `unity-quest/Assets/MetaMove/Robot/Meshes/rparak_FBX/` | Robot and gripper models for Unity | [rparak/Unity3D_ABB_CRB_15000_GoFa_EGM](https://github.com/rparak/Unity3D_ABB_CRB_15000_GoFa_EGM), Copyright (c) 2023 Roman Parak | MIT |
 | `unity-quest/Assets/TextMesh Pro/` | TextMesh Pro resources; font Liberation Sans | Unity Technologies; Liberation Fonts | Unity Companion License; SIL Open Font License 1.1 |
 

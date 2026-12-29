@@ -1,12 +1,10 @@
 """
-MetaMove servo launch — RViz + MoveIt + moveit_servo + rosbridge_websocket.
+MetaMove servo launch: RViz, MoveIt, moveit_servo and rosbridge.
 
-Architektur:
-  Servo (Container) -> /servo_node/commands (Float64MultiArray joint positions)
-    -> rosbridge_websocket :9090 -> Windows EGM bridge -> EgmSensor -> Controller
-  Controller -> EgmRobot feedback -> Windows bridge -> rosbridge -> /joint_states
+  Servo -> /servo_node/commands (joint positions) -> rosbridge :9090 -> EGM bridge -> controller
+  controller -> EGM bridge -> rosbridge -> /joint_states
 
-Kein ros2_control hardware — Joint-States kommen via rosbridge vom Windows-Bridge.
+No ros2_control hardware: the joint states come from the EGM bridge.
 """
 import os
 from ament_index_python.packages import get_package_share_directory
