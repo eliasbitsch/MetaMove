@@ -48,7 +48,6 @@ namespace MetaMove.Robot.EGM
         {
             try
             {
-                if (!autoDetectRemote) _remote = new IPEndPoint(IPAddress.Parse(remoteHost), remotePort);
                 _sock = new UdpClient(listenPort);
                 _sock.Client.ReceiveBufferSize = 1 << 20;
                 // Before the RX thread starts, so its source check never sees a null

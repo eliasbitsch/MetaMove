@@ -64,7 +64,7 @@ namespace MetaMove.Safety
             else
             {
                 _distFilt = _distFilt < 0f ? d : emaAlpha * d + (1f - emaAlpha) * _distFilt;
-                target = Mathf.Clamp01((_distFilt - dNear) / Mathf.Max(1e-4f, dFar - dNear));
+                target = Mathf.Clamp01((Mathf.Min(d, _distFilt) - dNear) / Mathf.Max(1e-4f, dFar - dNear));
                 if (d <= dNear) target = 0f;   // safety on raw distance
             }
 
