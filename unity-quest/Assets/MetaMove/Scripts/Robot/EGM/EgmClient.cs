@@ -35,6 +35,7 @@ namespace MetaMove.Robot.EGM
         volatile bool _running;
         volatile IPEndPoint _remote;
         int _packetsRejected;
+        readonly System.Diagnostics.Stopwatch _clock = System.Diagnostics.Stopwatch.StartNew();
 
         readonly object _latestLock = new object();
         EgmRobotFeedback _latest;
@@ -87,6 +88,7 @@ namespace MetaMove.Robot.EGM
         void RxLoop()
         {
             var ep = new IPEndPoint(IPAddress.Any, 0);
+            double lastOk = 0;
             while (_running)
             {
                 try
@@ -96,12 +98,14 @@ namespace MetaMove.Robot.EGM
                     // "measured" pose (hold pose on Stop, /joint_states) or steal the
                     // command stream if it arrived first.
                     var pinned = _remote;
-                    if (!EgmSourceFilter.Accept(ref pinned, ep, autoDetectRemote))
+                    double now = _clock.Elapsed.TotalSeconds;
+                    if (!EgmSourceFilter.Accept(ref pinned, ep, autoDetectRemote, now - lastOk))
                     {
                         Interlocked.Increment(ref _packetsRejected);
                         continue;
                     }
-                    if (_remote == null) _remote = pinned;
+                    lastOk = now;
+                    if (!pinned.Equals(_remote)) _remote = pinned;
                     var fb = EgmRobotFeedback.Parse(data, data.Length);
                     lock (_latestLock) { _latest = fb; _hasLatest = true; }
                     Interlocked.Increment(ref _packetsReceived);
@@ -169,9 +173,12 @@ namespace MetaMove.Robot.EGM
     public static class EgmSourceFilter
     {
         // pinned: the controller endpoint (null = not known yet). With autoDetect the
-        // first sender is pinned and afterwards only that address AND port pass. Fixed
-        // host (autoDetect off): the configured address passes from any source port.
-        public static bool Accept(ref IPEndPoint pinned, IPEndPoint from, bool autoDetect)
+        // first sender is pinned and afterwards only that address AND port pass; the same
+        // address may come back on a new port after silentS >= RepinS (controller restart).
+        // Fixed host (autoDetect off): the configured address passes from any source port.
+        public const double RepinS = 1.0;
+
+        public static bool Accept(ref IPEndPoint pinned, IPEndPoint from, bool autoDetect, double silentS = 0)
         {
             if (from == null) return false;
             if (pinned == null)
@@ -181,7 +188,10 @@ namespace MetaMove.Robot.EGM
                 return true;
             }
             if (!pinned.Address.Equals(from.Address)) return false;
-            return !autoDetect || pinned.Port == from.Port;
+            if (!autoDetect || pinned.Port == from.Port) return true;
+            if (silentS < RepinS) return false;
+            pinned = new IPEndPoint(from.Address, from.Port);
+            return true;
         }
     }
 }

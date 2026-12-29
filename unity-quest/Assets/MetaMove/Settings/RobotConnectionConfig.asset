@@ -21,12 +21,6 @@ MonoBehaviour:
     rwsHttps: 1
     egmHost: 192.168.125.1
     egmPort: 6511
-  - label: GoFa Alternate (.99)
-    rwsHost: 192.168.125.99
-    rwsPort: 443
-    rwsHttps: 1
-    egmHost: 192.168.125.99
-    egmPort: 6511
   - label: Virtual Controller
     rwsHost: 127.0.0.1
     rwsPort: 80

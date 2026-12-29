@@ -117,9 +117,15 @@ unity-quest/.claude/
 # Credentials stay local, see docs/local-secrets.md
 unity-quest/Assets/Resources/DevAgentSettings.asset*
 
-# Controller dumps and backups (robotstudio/gofa_snapshot.py, gofa_dynamic.py) hold the user
-# database, licence and network configuration of a real robot: never commit them.
-robotstudio/gofa_snapshot_*/
-robotstudio/gofa_dynamic_*.json
+# Controller dumps and backups hold the user database, licence and network configuration of a
+# real robot: never commit them.
+gofa_snapshot_*/
+gofa_dynamic_*.json
 robotstudio/backups/
 *.rlf
+
+# Written by Unity during a build
+unity-quest/Assets/Resources/PerformanceTestRun*
+unity-quest/Assets/StreamingAssets/
+unity-quest/Assets/StreamingAssets.meta
+unity-quest/Assets/XR/Temp*

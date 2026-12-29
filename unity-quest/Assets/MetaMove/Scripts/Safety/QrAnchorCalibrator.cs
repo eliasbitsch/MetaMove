@@ -74,6 +74,9 @@ namespace MetaMove.Safety
 
         GameObject _spawned;
         GameObject _anchorGo;
+        // Carries the robot under the anchor. OVRSpatialAnchor rewrites its own transform every
+        // frame, so a correction has to live on this child or it is gone one frame later.
+        Transform _content;
         float _lastReAlign;
         MRUKTrackable _lockedTrackable;
         int _stableCount;
@@ -156,19 +159,29 @@ namespace MetaMove.Safety
             return null;
         }
 
-        // Every reAlignInterval seconds, if the marker is currently visible, nudge
-        // the spawned anchor back onto the live QR pose to correct drift. If the
-        // marker isn't visible, the last pose is kept (SLAM/anchor holds it).
+        // Every reAlignInterval seconds, once the marker was tracked for minStableFrames in
+        // a row, move the robot back onto the QR pose to correct drift. While the marker is
+        // not visible its last pose is stale: the anchor holds the robot then.
         void MaybeReAlign()
         {
-            if (_anchorGo == null) return;
+            if (_content == null) return;
             if (Time.time - _lastReAlign < reAlignInterval) return;
-            _lastReAlign = Time.time;
             var t = FindMatchingTrackable();
-            if (t == null) return;
-            Quaternion qrRot = t.transform.rotation;
-            Vector3 qrPos = t.transform.position;
-            _anchorGo.transform.SetPositionAndRotation(
+            if (t == null || !t.IsTracked)
+            {
+                _posBuf.Clear();
+                _rotBuf.Clear();
+                return;
+            }
+            _posBuf.Add(t.transform.position);
+            _rotBuf.Add(t.transform.rotation);
+            if (_posBuf.Count < minStableFrames) return;
+            Vector3 qrPos = MedianPosition(_posBuf);
+            Quaternion qrRot = AverageRotation(_rotBuf);
+            _posBuf.Clear();
+            _rotBuf.Clear();
+            _lastReAlign = Time.time;
+            _content.SetPositionAndRotation(
                 qrPos + qrRot * payloadPositionOffset,
                 qrRot * Quaternion.Euler(payloadEulerOffset));
         }
@@ -200,6 +213,8 @@ namespace MetaMove.Safety
             SpawnAt(qrPos, qrRot);
             _lockedTrackable = t;
             _stableCount = 0;
+            _posBuf.Clear();
+            _rotBuf.Clear();
         }
 
         void SpawnAt(Vector3 qrPos, Quaternion qrRot)
@@ -212,7 +227,7 @@ namespace MetaMove.Safety
             if (_spawned != null)
             {
                 if (!rePlaceOnRedetect) return;
-                Destroy(_spawned.transform.parent != null ? _spawned.transform.parent.gameObject : _spawned);
+                Destroy(_anchorGo != null ? _anchorGo : _spawned);
             }
 
             Quaternion anchorRot = qrRot * Quaternion.Euler(payloadEulerOffset);
@@ -222,9 +237,11 @@ namespace MetaMove.Safety
             anchorGo.transform.SetPositionAndRotation(anchorPos, anchorRot);
             _anchorGo = anchorGo;
             _lastReAlign = Time.time;
+            _content = new GameObject("Content").transform;
+            _content.SetParent(anchorGo.transform, false);
             if (showQrAxes)
             {
-                var gizmo = anchorGo.AddComponent<MetaMove.UI.Visualization.AxisGizmo>();
+                var gizmo = _content.gameObject.AddComponent<MetaMove.UI.Visualization.AxisGizmo>();
                 gizmo.length = qrAxisLength;
             }
             // OVRSpatialAnchor only works against the on-device XR runtime; adding it in the
@@ -237,7 +254,7 @@ namespace MetaMove.Safety
             }
 #endif
 
-            _spawned = Instantiate(anchorPrefab, anchorGo.transform);
+            _spawned = Instantiate(anchorPrefab, _content);
             _spawned.transform.localPosition = Vector3.zero;
             _spawned.transform.localRotation = Quaternion.identity;
 
@@ -247,7 +264,9 @@ namespace MetaMove.Safety
 
         public void ClearAnchor()
         {
-            if (_spawned != null) Destroy(_spawned.transform.parent.gameObject);
+            if (_anchorGo != null) Destroy(_anchorGo);
+            _anchorGo = null;
+            _content = null;
             _spawned = null;
             _lockedTrackable = null;
             _stableCount = 0;

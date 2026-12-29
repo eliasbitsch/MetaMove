@@ -20,8 +20,8 @@ namespace MetaMove.Robot.Ros
     {
         [Header("ROS TCP Endpoint")]
         [Tooltip("Host running ros-tcp-endpoint inside the ROS2 Docker container. " +
-                 "Lab LAN: 192.168.125.99 (WSL mirrored IP). Editor on same PC: localhost.")]
-        public string rosIPAddress = "192.168.125.99";
+                 "127.0.0.1 works in the Editor and over USB (adb reverse tcp:10000 tcp:10000).")]
+        public string rosIPAddress = "127.0.0.1";
 
         [Tooltip("ros-tcp-endpoint default port. Matches /opt/ros2_extras setup in the ros2 docker image.")]
         public int rosPort = 10000;

@@ -37,12 +37,6 @@ namespace MetaMove.Settings
             },
             new RobotEndpoint
             {
-                label = "GoFa Alternate (.99)",
-                rwsHost = "192.168.125.99", rwsPort = 443, rwsHttps = true,
-                egmHost = "192.168.125.99", egmPort = 6511,
-            },
-            new RobotEndpoint
-            {
                 label = "Virtual Controller",
                 rwsHost = "127.0.0.1", rwsPort = 80, rwsHttps = false,
                 egmHost = "127.0.0.1", egmPort = 6511,

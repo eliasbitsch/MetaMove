@@ -1,7 +1,9 @@
 using UnityEngine;
 using UnityEngine.Events;
 using MetaMove.Settings;
+#if METAMOVE_BHAPTICS
 using Bhaptics.SDK2;
+#endif
 
 namespace MetaMove.Haptics
 {
@@ -12,6 +14,10 @@ namespace MetaMove.Haptics
     // TactGlove motor map (per glove, int[6], values 0..100):
     //   0=Thumb  1=Index  2=Middle  3=Ring  4=Little  5=Wrist
     // Device position ids: GloveL=8, GloveR=9 (Bhaptics.SDK2.PositionType).
+    //
+    // The SDK is not part of this repository (bHaptics SDK License Agreement). Without it
+    // every call here is a no-op. To use the gloves: import "bHaptics Haptic Plugin", put its
+    // [bhaptics] prefab into the scene, add the scripting define METAMOVE_BHAPTICS.
     //
     // The [bhaptics] prefab (BhapticsSDK2) must be in the scene to init + pair the
     // gloves; this adapter only sends motor frames. If no glove is connected the
@@ -56,10 +62,12 @@ namespace MetaMove.Haptics
             if (!GloveEnabled || motors6 == null || motors6.Length < 6) return;
             try
             {
+#if METAMOVE_BHAPTICS
                 if (which == Glove.Left || which == Glove.Both)
                     BhapticsLibrary.PlayMotors(GLOVE_L, motors6, durationMs);
                 if (which == Glove.Right || which == Glove.Both)
                     BhapticsLibrary.PlayMotors(GLOVE_R, motors6, durationMs);
+#endif
             }
             catch (System.Exception e)
             {
@@ -121,7 +129,12 @@ namespace MetaMove.Haptics
         public void PlayPattern(string key)
         {
             if (string.IsNullOrEmpty(key) || !GloveEnabled) return;
-            try { BhapticsLibrary.Play(key, intensity: Master); }
+            try
+            {
+#if METAMOVE_BHAPTICS
+                BhapticsLibrary.Play(key, intensity: Master);
+#endif
+            }
             catch (System.Exception e)
             {
                 if (logOnMissingSdk && !_sdkWarned)

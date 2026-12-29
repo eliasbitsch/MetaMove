@@ -1,6 +1,8 @@
 using System.Collections.Generic;
 using UnityEngine;
+#if METAMOVE_BHAPTICS
 using Bhaptics.SDK2;
+#endif
 
 namespace MetaMove.Haptics
 {
@@ -8,6 +10,8 @@ namespace MetaMove.Haptics
     // UI every launch. The bHaptics Android manager scans for known/advertising
     // devices; this polls GetDevices() and TogglePosition()s any glove that is
     // discovered but not yet connected.
+    //
+    // Does nothing without the scripting define METAMOVE_BHAPTICS, see BHapticsAdapter.
     //
     // NOTE: the very first bonding still happens once in the bHaptics Player app
     // (system can't pair from Quest settings). After that the gloves are remembered
@@ -22,6 +26,7 @@ namespace MetaMove.Haptics
         public int stopWhenConnected = 2;
         public bool verbose = true;
 
+#if METAMOVE_BHAPTICS
         float _t;
         int _tries;
 
@@ -77,5 +82,6 @@ namespace MetaMove.Haptics
             return !string.IsNullOrEmpty(d.DeviceName) &&
                    d.DeviceName.ToLower().Contains("glove");
         }
+#endif
     }
 }

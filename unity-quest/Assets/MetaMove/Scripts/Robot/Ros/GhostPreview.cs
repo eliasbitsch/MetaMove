@@ -23,6 +23,7 @@ namespace MetaMove.Robot.Ros
         Renderer[] _renderers;
         bool _visible;
         volatile bool _wantVisible;
+        bool _subscribed;
 
         void Awake()
         {
@@ -60,6 +61,8 @@ namespace MetaMove.Robot.Ros
 
         void OnEnable()
         {
+            if (_subscribed) return;   // Subscribe adds a callback each time; it survives a disable
+            _subscribed = true;
             ROSConnection.GetOrCreateInstance().Subscribe<StringMsg>(stateTopic, m =>
             {
                 var s = m.data ?? "";
