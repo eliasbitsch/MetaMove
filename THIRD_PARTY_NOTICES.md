@@ -14,10 +14,14 @@ license. The license texts are next to the files.
 | `bridge/egm-mock/egm.proto`, and `egm_pb2.py` generated from it | EGM message definition | [ros-industrial/abb_libegm](https://github.com/ros-industrial/abb_libegm), Copyright (c) 2015 ABB Schweiz AG | BSD-3-Clause (`bridge/egm-mock/LICENSE.abb_libegm`) |
 | `unity-quest/Assets/MetaMove/Robot/Meshes/rparak_FBX/` | Robot and gripper models for Unity | [rparak/Unity3D_ABB_CRB_15000_GoFa_EGM](https://github.com/rparak/Unity3D_ABB_CRB_15000_GoFa_EGM), Copyright (c) 2023 Roman Parak | MIT |
 | `unity-quest/Assets/TextMesh Pro/` | TextMesh Pro resources; font Liberation Sans | Unity Technologies; Liberation Fonts | Unity Companion License; SIL Open Font License 1.1 |
+| `docs/diagrams/icons/` meta, unity, docker, ros, python, abb; also inside `docs/images/*.svg` | Logos, shape unchanged | [Simple Icons](https://github.com/simple-icons/simple-icons) 16.42.0 | CC0-1.0 (`LICENSE.simple-icons`), covers the drawing, not the trademark |
+| `docs/diagrams/icons/` all other icons; also inside `docs/images/*.svg` | Line icons | [Lucide](https://github.com/lucide-icons/lucide) 1.96.0 | ISC, partly MIT from Feather (`LICENSE.lucide`) |
 
-The robot geometry goes back to CAD data published by ABB, the gripper to CAD data published by SCHUNK. ABB, GoFa,
-OmniCore, RobotStudio, RAPID and SafeMove are trademarks of ABB, Meta Quest is a trademark of Meta. This project is not
-affiliated with or endorsed by either company.
+The robot geometry goes back to CAD data published by ABB, the gripper to CAD data published by SCHUNK.
+
+All names and logos are trademarks of their owners, among them ABB (also GoFa, OmniCore, RobotStudio, RAPID, SafeMove),
+Meta (also Meta Quest), Unity, Docker, ROS and Python. They only name the products MetaMove works with. This project is
+not affiliated with or endorsed by any of these owners.
 
 ## Downloaded when you build
 

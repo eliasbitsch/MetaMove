@@ -20,10 +20,7 @@ along a taught path, it slows down as you walk up and stops before you reach it.
 
 ## How it works
 
-<picture>
-  <source media="(prefers-color-scheme: dark)" srcset="docs/images/architecture-dark.svg">
-  <img alt="Quest 3 app, ROS 2 in Docker, EGM bridge and OmniCore controller, with the protocol and rate of every link" src="docs/images/architecture-light.svg">
-</picture>
+![Quest 3 app, ROS 2 in Docker, EGM bridge and OmniCore controller, with the protocol and rate of every link](docs/images/architecture-dark.svg)
 
 - **The controller runs one RAPID loop** in joint EGM. Planning, inverse kinematics and collision checks happen in
   MoveIt 2, so there is no switching between EGM modes.
@@ -34,20 +31,14 @@ along a taught path, it slows down as you walk up and stops before you reach it.
 
 ### Two modes
 
-<picture>
-  <source media="(prefers-color-scheme: dark)" srcset="docs/images/modes-dark.svg">
-  <img alt="AUTO drives the taught path after a start command, MANUAL moves the robot only after OK" src="docs/images/modes-light.svg">
-</picture>
+![AUTO drives the taught path after a start command, MANUAL moves the robot only after OK](docs/images/modes-dark.svg)
 
 ### Speed and distance
 
 The distance runs from the headset to the robot base. The system does not see hands, the reach of the arm or people
 without the headset.
 
-<picture>
-  <source media="(prefers-color-scheme: dark)" srcset="docs/images/speed-scaling-dark.svg">
-  <img alt="The speed is zero up to 1.1 m, rises linearly and reaches the set limit at 2.5 m" src="docs/images/speed-scaling-light.svg">
-</picture>
+![The speed is zero up to 1.1 m, rises linearly and reaches the set limit at 2.5 m](docs/images/speed-scaling-dark.svg)
 
 ## Try it without a robot
 
