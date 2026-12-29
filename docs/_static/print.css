@@ -1,0 +1,14 @@
+/* PDF (build_pdf.py): one page flow without navigation. */
+@media print {
+  .sidebar-drawer, .toc-drawer, .mobile-header, .content-icon-container, .related-pages,
+  .back-to-top, .skip-to-content, .headerlink, .announcement, footer { display: none !important; }
+  .main, .content, .page { display: block !important; width: auto !important; max-width: none !important; padding: 0 !important; margin: 0 !important; }
+  html { font-size: 10.5pt; }
+  h1 { break-before: page; }
+  #furo-main-content > section > h1 { break-before: auto; }
+  h1, h2, h3 { break-after: avoid; }
+  pre { white-space: pre-wrap !important; overflow-wrap: anywhere; }
+  table, pre, img, .admonition { break-inside: avoid; }
+  img { max-height: 190mm; width: auto; }
+  table { width: 100%; }
+}

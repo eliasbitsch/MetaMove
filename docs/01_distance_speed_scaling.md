@@ -2,164 +2,78 @@
 
 **Author: Elias Bitsch**
 
-## Purpose
-
-The robot's motion speed is continuously scaled by the distance between the nearest
-human and the robot. As the operator approaches, the robot slows down; below a near
-threshold it freezes entirely. As they retreat, speed ramps back up smoothly. This is
-a collaborative-safety layer that runs **on top of** any commanded motion - teach
-playback, pinch teleoperation, or autonomous pick-and-place.
-
-The design has two defining properties:
-
-- **Asymmetric response** - speed ramps **up slowly** (smooth acceleration) but drops
-  to a stop **instantly** (reactive safety).
-- **Stale-safe** - if the distance signal goes stale (e.g. the headset is removed),
-  the system freezes / pauses cleanly rather than coasting.
-
-There are two implementations sharing the same formula: a **local** Unity-only path for
-offline demos, and the **ROS** path used with the real robot.
-
-## Data flow
-
-```text
-Quest human pose (head + optional hands)
-  |
-  |  Two implementations share the same formula:
-  |
-  +- LOCAL DEMO (Unity only)
-  |    ProximitySpeedController.cs
-  |    min_distance -> EMA filter -> slew -> Factor (0..1)
-  |    Factor -> PickPlaceLoop motion gain
-  |
-  +- ROS PATH (real robot)
-       SafetyHud.cs
-         -> /quest/min_distance   (Float32, ~20 Hz)
-              |
-              v
-       distance_speed_scaler.py   (20 Hz)
-         EMA filter + asymmetric slew + stale timeout
-         -> /robot/speed_factor   (heartbeat to HUD)
-         -> set live_speed on jtc_servo_relay  (0..1)
-              |
-              v
-       jtc_servo_relay.py   (50 Hz)
-         tc += period * live_speed   (advance cursor)
-         interpolate keyframes -> /servo_node/commands
-              |
-              v
-       EGM bridge (Windows) -> UDP -> GoFa controller
-```
-
-## The scaling law
-
-The distance `d` (metres) is mapped to a raw factor with a linear band between a near
-and far threshold:
-
-```text
- d <= d_near         ->  band = 0.0   (freeze)
- d_near < d < d_far  ->  band = (d - d_near)/(d_far - d_near)
- d >= d_far          ->  band = 1.0   (full speed)
-```
-
-The raw factor is then **low-pass filtered** (exponential moving average) and passed
-through an **asymmetric slew limiter**:
-
-```text
- # EMA smoothing
- filtered = alpha * raw + (1 - alpha) * filtered
- if raw_distance <= d_near: target = 0    # hard safety
-
- # asymmetric slew
- if target > v_out:
-     v_out = min(target, v_out + up_rate * dt)   # ramp up
- else:
-     v_out = target   # drop instantly
-```
-
-If no fresh distance arrives within the stale timeout, the output collapses to `0` and,
-on the ROS path, the playback node is paused for a clean stop instead of a hard jerk.
-
-### Default parameters
-
-| Parameter | Default | Meaning |
-|-----------|---------|---------|
-| `d_near` | 0.6 m | At/below this distance the factor is 0 (freeze). |
-| `d_far` | 2.0 m | At/above this distance the factor is 1 (full speed). |
-| `ema_alpha` (alpha) | 0.3 | Low-pass strength; higher = more responsive, less smooth. |
-| `up_rate` | 0.6 / s | Maximum rise of the factor per second (smooth acceleration). |
-| `stale_timeout` | 1.5 s | No distance for this long -> freeze / pause. |
-| `min_delta` | 0.01 | Skip param writes smaller than this. |
-| `max_rate_hz` | 15.0 | Cap on `live_speed` write rate to the relay. |
-| scaler tick | 20 Hz | `distance_speed_scaler` timer (`_tick_dt = 0.05`). |
-| relay tick | 50 Hz | `jtc_servo_relay` interpolation (`rate_hz`). |
+The closer a person is, the slower the robot moves along its path. The scaling works in AUTO.
 
 ```{note}
-The scaler does not own a topic to the relay - it writes the relay's `live_speed`
-**parameter** over the `/<relay_node>/set_parameters` service (`relay_node` defaults to
-`joint_trajectory_controller`, which is the rclpy node name of `jtc_servo_relay`). On
-stale distance or MANUAL mode it also calls `/<playback_node>/pause` and `/resume`
-(`std_srvs/Trigger`).
+In MANUAL the operator stands next to the robot on purpose. A confirmed motion runs at the set speed limit, independent of
+the distance. It stops when the headset comes off, and the tool speed limit applies.
 ```
 
-Down-ramping is intentionally **not** rate-limited: a reduction in commanded speed is
-applied on the next tick.
+![The speed is zero up to 1.1 m, rises linearly and reaches the set limit at 2.5 m](images/speed-scaling-light.svg)
 
-## Key files
+Two properties matter:
 
-### Unity (C#)
+- **It slows down at once and speeds up slowly.** A lower value is applied in the next cycle, a higher one is ramped.
+- **No signal means stop.** When the headset comes off or the connection drops, the robot stops.
 
-`ProximitySpeedController.cs`
-: Local-only controller. Computes the nearest human-to-`robotBase` distance, applies the
-  EMA filter and asymmetric slew, and exposes `Factor` (0..1). Consumed directly by
-  `PickPlaceLoop`.
+## The rule
 
-`SafetyHud.cs`
-: Dual-mode. In **ROS mode** it publishes the nearest distance on `/quest/min_distance`
-  (~20 Hz) and subscribes to `/robot/speed_factor` to display what the robot is actually
-  doing. In **local demo** mode it reads distance and factor straight from
-  `ProximitySpeedController`.
+The headset measures the distance `d` from head and hands to the robot and publishes it on `/quest/min_distance`.
+`distance_speed_scaler` turns it into a factor between 0 and 1:
 
-`ScalingModeToggle.cs`
-: AUTO/MANUAL switch. A controller button or a near-touch poke publishes
-  `/quest/scaling_enabled` (Bool), which toggles `distance_speed_scaler.enabled`. When
-  disabled, the manual console owns `live_speed`.
+```text
+d <= d_near           factor = 0
+d_near < d < d_far    factor = (d - d_near) / (d_far - d_near)
+d >= d_far            factor = 1
+```
 
-`PickPlaceLoop.cs`
-: Local demo consumer - multiplies position and rotation motion by `Factor` each frame.
+The factor is multiplied by the speed limit the operator has set (`max_speed`). The distance passes a low-pass filter
+first, but the stop does not wait for the filter: a raw distance at or below `d_near` sets the factor to 0 directly.
 
-### ROS 2 (Python)
+## How it reaches the robot
 
-`distance_speed_scaler.py`
-: The authoritative node on the real-robot path. Subscribes `/quest/min_distance`,
-  applies the same filter + slew, publishes `/robot/speed_factor` as a heartbeat, and
-  continuously sets the `jtc_servo_relay.live_speed` parameter. Handles the stale timeout
-  and pauses `/dpp_playback` on stale distance or MANUAL mode.
+1. `distance_speed_scaler` writes the result into the parameter `live_speed` of the trajectory relay
+   (`jtc_servo_relay`, node name `joint_trajectory_controller`).
+2. The relay runs at 50 Hz. In each cycle it advances the time cursor of the current trajectory by `period * live_speed`
+   and publishes the interpolated joint positions on `/servo_node/commands`.
+3. The EGM bridge passes them on at 250 Hz.
 
-`jtc_servo_relay.py`
-: Reads `live_speed` every 50 Hz tick and advances a trajectory-time cursor by
-  `period * live_speed`, then interpolates the keyframes and publishes joint positions to
-  `/servo_node/commands`. Because speed is applied to the **time cursor** rather than to
-  waypoints, it can slow or stop **mid-motion** smoothly.
+A `live_speed` of 0 stops the robot in the middle of a motion. When the value rises again, the motion continues on the
+same path.
 
-`dpp_orchestrate.py`
-: Lab orchestrator that sets MoveIt-level `velocity_scaling` per phase
-  (e.g. normal 0.15, fast 0.50) for dynamic measurement runs - a coarser, waypoint-level
-  scaling distinct from the continuous `live_speed`.
+When no distance arrived for `stale_timeout`, the scaler sets the speed to 0 and pauses the path playback. When the
+headset is back, a path that was running before continues. It never starts a path by itself: the first motion always
+needs a start command.
 
-## Where speed is applied
+Independent of the distance, the relay limits the speed of the tool centre point to `max_tcp_speed`. The value lies below
+the SafeMove tool speed limit of the lab cell, measured on the robot: 406 mm/s ran clean, 541 mm/s tripped.
 
-1. **Unity IK-target motion** - `PickPlaceLoop` scales per-frame position/rotation by `Factor`.
-2. **Trajectory playback cursor** - `jtc_servo_relay` advances time by `period * live_speed` each tick (continuous, mid-motion).
-3. **MoveIt waypoint scaling** - `dpp_playback` `max_velocity_scaling_factor` per waypoint (coarser).
-4. **EGM servo loop** - interpolated joint positions are streamed over UDP to the controller.
+## Parameters
 
-## Design notes
+Values for the real robot from `ros2/docker/metamove_bridge/config/robot_profile.yaml`.
 
-- The Unity and ROS implementations use an **identical** formula, so the offline demo and
-  the real robot behave the same.
-- `/robot/speed_factor` is fed back to the headset HUD so the operator always sees the
-  speed the robot is actually executing, not just the commanded value.
-- The MoveSpeed/MaxSpeedDeviation caps in the RAPID source are a **separate, dominant**
-  governance layer - the EGM correction can never exceed the controller-side limits
-  regardless of `live_speed`.
+| Node | Parameter | Value | Meaning |
+|---|---|---|---|
+| `distance_speed_scaler` | `d_near` | 1.1 m | The robot stands still at this distance and below |
+| | `d_far` | 2.5 m | Full set speed from here on |
+| | `max_speed` | 0.5 | Speed limit at the start, changed from headset or console |
+| | `stale_timeout` | 0.5 s | No distance for this long means stop |
+| | `ema_alpha` | 0.3 | Low-pass filter, higher reacts faster |
+| | `up_rate` | 0.6 /s | Fastest rise of the factor |
+| | `distance_override` | false | PC test mode: ignores the distance |
+| `joint_trajectory_controller` | `time_scale` | 1.5 | Trajectories run 1.5 times slower than planned |
+| | `max_tcp_speed` | 0.38 m/s | Limit for the tool centre point |
+
+The distances are chosen for the lab: a workbench keeps people about one metre away from the robot. They are not derived
+from a stopping-distance calculation. Measure and set your own.
+
+## Files
+
+| File | Job |
+|---|---|
+| `Scripts/Safety/SafetyHud.cs` | Measures and publishes the distance, shows the current speed |
+| `Scripts/Safety/MaxSpeedControl.cs` | Buttons for the speed limit |
+| `Scripts/Safety/ScalingModeToggle.cs` | Switch between AUTO and MANUAL, start command |
+| `Scripts/Safety/ProximitySpeedController.cs` | The same rule without ROS, for the offline demo |
+| `metamove_bridge/distance_speed_scaler.py` | Scaling, stop on a missing signal, modes |
+| `metamove_bridge/jtc_servo_relay.py` | Trajectory relay with time cursor and tool speed limit |

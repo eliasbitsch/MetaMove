@@ -1,228 +1,122 @@
 # MetaMove
 
-Mixed-reality teleoperation and digital twin for the **ABB GoFa CRB 15000** collaborative robot, driven from a **Meta Quest 3** through hand tracking, with **ROS 2 Jazzy + MoveIt Servo** providing inverse kinematics, collision checking, and planning.
+Control an **ABB GoFa CRB 15000** with your bare hands from a **Meta Quest 3**. You see the real robot through
+passthrough, drag a ghost copy of it to where it should go, press OK, and the robot follows. When it works on its own
+along a taught path, it slows down as you walk up and stops before you reach it.
 
-The robot listens on **EGM (Externally Guided Motion)** at 250 Hz. Quest sends pose targets over the LAN, ROS computes the joint commands, a standalone Python bridge translates them to the EGM wire format over UDP, and the controller follows. RAPID stays minimal - one mode, one loop.
+[![CI](https://github.com/eliasbitsch/MetaMove/actions/workflows/ci.yml/badge.svg)](https://github.com/eliasbitsch/MetaMove/actions/workflows/ci.yml)
+[![License: Apache-2.0](https://img.shields.io/badge/license-Apache--2.0-0f766e)](LICENSE)
 
----
+![A person with a Quest 3 walks up to the GoFa and the robot stops, then walks away and it continues (2.5x speed)](docs/images/speed-scaling.webp)
 
-## Demo
+<sub>Real robot, June 2026, 2.5x speed. [Full video](docs/images/demo.mp4)</sub>
 
-![MetaMove concept](docs/images/concept.png)
+> [!WARNING]
+> Research software. The distance-based speed scaling is **not** a certified safety function and does not replace a risk
+> assessment, SafeMove or an emergency stop. Try every change on a RobotStudio Virtual Controller or in the simulation first.
 
-| Physical setup | Safety zones |
-|---|---|
-| ![Physical setup](docs/images/setup.png) | ![Distance-based safety zones](docs/images/zones.png) |
+## How it works
 
-**Videos** (tracked via Git LFS):
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/images/architecture-dark.svg">
+  <img alt="Quest 3 app, ROS 2 in Docker, EGM bridge and OmniCore controller, with the protocol and rate of every link" src="docs/images/architecture-light.svg">
+</picture>
 
-- ▶️ [Full demo — Quest 3 to real GoFa teleoperation](docs/images/MetaMove.mp4)
-- ▶️ [In-headset HUD and safety overlay](docs/images/hud.mp4)
+- **The controller runs one RAPID loop** in joint EGM. Planning, inverse kinematics and collision checks happen in
+  MoveIt 2, so there is no switching between EGM modes.
+- **The 250 Hz loop stays small.** A Python process next to ROS talks EGM to the controller. It drops commands that
+  jump, that are stale, or that arrive while the motors are off, and holds the measured pose instead.
+- **Speed changes in the middle of a motion.** The relay replays a trajectory along its time axis; the distance only
+  changes how fast that time runs.
 
----
+### Two modes
 
-## Architecture
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/images/modes-dark.svg">
+  <img alt="AUTO drives the taught path after a start command, MANUAL moves the robot only after OK" src="docs/images/modes-light.svg">
+</picture>
 
-```
-  ┌───────────────────────────────────────────────────┐
-  │  Meta Quest 3 (Unity AR build)                    │
-  │    Hand tracking · Passthrough · Spatial Anchors  │
-  └────────────┬──────────────────────────────────────┘
-               │ ros-tcp-connector  (PoseStamped / TwistStamped)
-               ▼
-  ┌───────────────────────────────────────────────────┐
-  │  ROS 2 Jazzy   (Docker, in WSL2)                  │
-  │    move_group · moveit_servo · rosbridge · rviz   │
-  │    inverse kinematics + collision + singularity   │
-  └────────────┬──────────────────────────────────────┘
-               │ ros-tcp-connector  (Float64MultiArray joint targets)
-               ▼
-  ┌───────────────────────────────────────────────────┐
-  │  Python EGM bridge  (bridge/egm-bridge/)          │
-  │    egm_bridge_servo.py: rosbridge <-> EGM/UDP     │
-  └────────────┬──────────────────────────────────────┘
-               │ EGM UDP @ 250 Hz   (protobuf, EgmSensor)
-               ▼
-  ┌───────────────────────────────────────────────────┐
-  │  ABB OmniCore Controller (RW 7.20, real or VC)    │
-  │    MetaMoveCore.mod:  EGMActJoint + EGMRunJoint   │
-  └───────────────────────────────────────────────────┘
-```
+### Speed and distance
 
-Design choices, with rationale:
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/images/speed-scaling-dark.svg">
+  <img alt="The speed is zero up to 1.1 m, rises linearly and reaches the set limit at 2.5 m" src="docs/images/speed-scaling-light.svg">
+</picture>
 
-- **No mode switching in RAPID.** The robot stays in joint-EGM forever. All IK is solved client-side by MoveIt Servo. This avoids the EGMStop / EGMReset / EGMActX dance and the configuration-jump that plagues pose-mode teleop.
-- **Hot path stays off WSL.** WSL2 mirrored networking drops UDP from real hardware. The 250 Hz EGM loop runs as a native Windows process (or a Linux server build). Only TCP traffic crosses into WSL.
-- **ROS is the brain, the Python bridge is the courier.** Unity owns the AR rendering and hand input; a standalone Python bridge (`bridge/egm-bridge/`) owns the EGM wire format and the last-mile UDP to the controller. ROS owns planning, IK, monitoring, and rosbag logging.
-- **Unity for the headset, Python for the wire.** The Unity project is the Quest 3 AR client; the EGM link to the controller runs as a small standalone Python bridge, so the 250 Hz UDP loop stays off the headset and off WSL.
+## Try it without a robot
 
----
-
-## Documentation
-
-A full technical manual lives in [`docs/`](docs/) and covers the three
-core subsystems plus a complete **build-it-yourself** guide (the simulation path needs no
-robot and no headset):
-
-- [Overview & architecture](docs/index.md)
-- [Installation & setup](docs/installation.md)
-- [Reproduction guide](docs/reproduce.md) - step-by-step rebuild
-- [Distance-based speed scaling](docs/01_distance_speed_scaling.md)
-- [Pinch-and-move end-effector control](docs/02_pinch_move_teleop.md)
-- [Dashboard and HMI](docs/03_dashboard_hmi.md)
-- [Reference](docs/reference.md) - topics, parameters, ports, glossary
-
-Build it as a browsable site or a single PDF (pure-Python, no LaTeX needed):
-
-```bash
-cd docs
-pip install -r requirements.txt
-sphinx-build -b html  . _build/html     # HTML
-sphinx-build -b rinoh . _build/pdf      # -> MetaMove-Technical-Documentation.pdf
-```
-
-A pre-built PDF is checked in at the repository root:
-[`MetaMove-Technical-Documentation.pdf`](MetaMove-Technical-Documentation.pdf).
-
----
-
-## Repository layout
-
-| Path | What lives here |
-|---|---|
-| `unity-quest/` | Unity 6 project: Quest 3 AR app (hand tracking, HMI, safety), MR scene |
-| `ros2/` | ROS 2 Jazzy workspace, docker stack, MoveIt config, Servo launch |
-| `robotstudio/` | RAPID modules, RobotStudio station, controller backups, helper scripts |
-| `bridge/` | Python EGM/UDP bridge + operator consoles (`egm-bridge/`) and an EGM mock (`egm-mock/`) |
-| `docs/` | AR markers, documentation, drawings, technical manual, demo media |
-
----
-
-## Components
-
-### Unity (`unity-quest/`)
-
-Unity 6 project targeting the Quest 3 with Meta XR SDK + URDF Importer + ros-tcp-connector. Hand tracking and passthrough are first-class.
-
-An optional **in-Unity EGM client** lives in `Assets/MetaMove/Scripts/Robot/EGM/` (early bring-up path; the real GoFa is driven by the standalone Python bridge below):
-- `EgmClient.cs` - UDP socket, background RX thread, joint and pose send paths
-- `EgmMessages.cs` - minimal protobuf encoder/decoder for `egm.proto`
-- `EgmRobotSink.cs` - adapts the client to the gesture pipeline
-
-**ROS bridge** lives in `Assets/MetaMove/Scripts/Robot/Ros/`:
-- `RosBridgeBootstrap.cs` - configures the `ROSConnection` singleton
-- `JointStatePublisher.cs` - EGM feedback (deg) → `/joint_states` (rad, 50 Hz)
-- `ServoCommandSubscriber.cs` - `/servo_node/commands` → `EgmClient.SendJoints` (250 Hz)
-
-Drop the `MetaMoveRosBridge` GameObject in your scene (already present in `Scene_Robot.unity`).
-
-### ROS 2 (`ros2/`)
-
-Docker image based on `ros:jazzy-ros-base` with MoveIt 2, RViz, ros2-control, rosbridge suite, and the Unity ROS-TCP endpoint pre-built into `/opt/ros2_extras`.
-
-Launch the full stack:
-
-```bash
-cd ros2
-docker compose run --rm ros2 \
-  ros2 launch /opt/metamove_ws/src/abb_gofa_custom/abb_crb15000_moveit/launch/metamove_servo.launch.py
-```
-
-This starts:
-- `move_group` with the GoFa SRDF and OMPL planning
-- `servo_node` with `servo_crb15000.yaml` (twist + joint + pose command modes)
-- `rosbridge_websocket` on `:9090` (for roslibpy clients)
-- `ros_tcp_endpoint` on `:10000` (for Unity)
-- `rviz2` with MoveIt motion planning
-
-### RAPID (`robotstudio/`)
-
-Two modules cover the controller side:
-
-- **`MetaMoveJointStream.mod`** - bare-minimum continuous joint EGM. `EGMSetupUC` + `EGMActJoint` + `EGMRunJoint` with `MaxSpeedDeviation:=1000` and a long `CondTime`. Drop in via RWS, point the production entry point at `main`, hit play.
-- **`MetaMoveCore.mod`** - slightly richer dispatcher with pose-mode and joint-mode case branches. Useful when developing against the StateMachine Add-In v2.0.
-
-`ROB_1_udpuc.cfg` is the SIO configuration that registers the UDPUC device pointing at the Python EGM bridge.
-
-### EGM bridge (`bridge/egm-bridge/`)
-
-The **Python EGM bridge** - this is what drives the real GoFa. It connects ROS to the controller's EGM over UDP and keeps the 250 Hz loop off the headset and off WSL. Two flavors:
-
-- `egm_bridge_identity.py` - receives `EgmRobot`, echoes the current joints back so the EGM session stays alive without moving the robot.
-- `egm_bridge_servo.py` - same plus `rosbridge_websocket` client that publishes `/joint_states` and subscribes to `/servo_node/commands`. Useful when running headless without Unity.
-
-`Dockerfile` + `docker-compose.yml` ship a macvlan-networked container so the bridge appears as its own device on the lab LAN - sidesteps WSL2's UDP-receive bug entirely.
-
----
-
-## Quickstart
-
-Clone the repository (it uses **Git LFS** for the demo videos and deliverables):
+Needs Docker with Compose v2, on Linux or in WSL2. The first start builds the ROS workspace and takes a few minutes.
 
 ```bash
 git clone https://github.com/eliasbitsch/MetaMove.git
 cd MetaMove
-git lfs pull        # fetch large media if git-lfs didn't pull them on clone
+docker compose -f ros2/docker/docker-compose.yml build
+docker compose -f ros2/docker/docker-compose.yml run --rm --name metamove ros2 \
+  ros2 launch metamove_bridge metamove_sim_playback.launch.py
 ```
 
-This assumes the lab network is `192.168.125.0/24` with the GoFa controller at `192.168.125.1` and a workstation reachable on `192.168.125.99`.
-
-This repository is public: credentials stay on your machine, see [docs/local-secrets.md](docs/local-secrets.md).
-
-### 1. ROS stack (Linux / WSL)
+A simulated GoFa now drives the taught path. Watch it from a second terminal:
 
 ```bash
-cd ros2
-docker compose run --rm ros2 \
-  ros2 launch /opt/metamove_ws/src/abb_gofa_custom/abb_crb15000_moveit/launch/metamove_servo.launch.py
+docker exec metamove /entrypoint.sh ros2 topic echo /joint_states --field position
 ```
 
-Wait for `Rosbridge WebSocket server started on port 9090` and `ROS-TCP Server` to come up.
+Distance scaling, the headset app and the real robot: [Getting started](docs/getting-started.md).
 
-### 2. RAPID side
+## What has been tested where
 
-Load `robotstudio/rapid/MetaMoveJointStream.mod` onto the controller via RWS or the FlexPendant, load `ROB_1_udpuc.cfg`, warm-restart, set program pointer to `main`, motors on, play.
+| | Simulation | Real GoFa |
+|---|---|---|
+| AUTO: path, speed scaling, stop when the headset comes off, home | yes | yes, 25 September 2026 |
+| Command guard and TCP speed cap | yes | yes, 25 September 2026 |
+| MANUAL: ghost preview and OK | yes | not yet |
+| Meta XR SDK 207 (30 October 2026) and the fixes in 1.1.0 | yes | not yet |
 
-### 3. EGM bridge (Python)
+The state that ran on the robot in September is tagged [`lab-2026-09-26`](https://github.com/eliasbitsch/MetaMove/tree/lab-2026-09-26).
+"Simulation" means the [end-to-end test](ros2/test/e2e/): the real ROS launch file and EGM bridge against a simulated
+controller and a simulated headset.
 
-Run the standalone Python bridge on a machine that can reach the controller's EGM UDP (Windows or Linux):
+## Requirements
 
-```bash
-cd bridge/egm-bridge
-python egm_bridge_servo.py --rosbridge-host <ROS_HOST> --port 6511
-```
+| | |
+|---|---|
+| Robot | ABB GoFa CRB 15000-5/0.95, OmniCore, RobotWare 7.20 with the EGM option (3124-1) |
+| Headset | Meta Quest 3 in developer mode |
+| PC | Windows 11 with WSL2, or Linux; a wired port for the robot network |
+| Software | Docker, Python 3.12, Unity 6000.3.27f2 (only to build the headset app) |
 
-It bridges ROS to the GoFa at 250 Hz: `/servo_node/commands` → EGM/UDP, and `EgmRobot` feedback → `/joint_states`.
+## Repository
 
-### 4. Quest 3 deployment
+| Path | Contents |
+|---|---|
+| [`unity-quest/`](unity-quest/) | Headset app (Unity 6, Meta XR SDK) |
+| [`ros2/docker/metamove_bridge/`](ros2/docker/metamove_bridge/) | ROS 2 nodes, launch files, parameters |
+| [`ros2/abb_gofa_custom/`](ros2/abb_gofa_custom/) | URDF and MoveIt configuration of the GoFa |
+| [`bridge/`](bridge/) | EGM bridge, operator consoles, EGM mock |
+| [`robotstudio/rapid/`](robotstudio/rapid/) | RAPID module and EGM device configuration |
+| [`tools/`](tools/) | Start script and launcher for Windows, teaching, robot console |
+| [`docs/`](docs/) | Manual, also as [PDF](MetaMove-Technical-Documentation.pdf) |
 
-Switch the build target to Android, build the AR scene as an APK, install on the Quest. The same scripts run there - the headset publishes its hand pose into ROS and the Python EGM bridge on the workstation does the EGM translation. When the headset goes offline the bridge holds the last pose and the robot stops safely.
+The web dashboard is a separate project by Philip Stix, linked as the submodule
+[MRE2-GOFA_Dashboard](https://github.com/philip-stack/MRE2-GOFA_Dashboard). MetaMove runs without it.
 
----
+## Contributing
 
-## Hardware
+Issues and pull requests are welcome, see [CONTRIBUTING.md](CONTRIBUTING.md). Please report security problems as
+described in [SECURITY.md](SECURITY.md). Changes are listed in the [changelog](CHANGELOG.md).
 
-- ABB GoFa CRB 15000-5/0.95 with OmniCore controller running RobotWare 7.20 + the EGM (3124-1) option
-- Meta Quest 3 (Quest 2 also works with reduced fidelity)
-- Windows 10/11 PC for RobotStudio and the Python EGM bridge
-- Optional Linux PC for hosting the Python EGM bridge and ROS in a single box
+## Team and citation
 
-## Software
+MetaMove was built by Elias Bitsch, Viktoriia Ovdiienko and Philip Stix, with Alexandra Saliger, Nikolaus Angel and
+Horst Orsolits, at the University of Applied Sciences Technikum Wien. It started as a master's course project in 2026.
 
-- Unity 6 with Meta XR SDK and URDF Importer
-- RobotStudio 2024 with the matching RobotWare 7.20 system image
-- Docker Desktop or native Docker in WSL2 Ubuntu for the ROS image
-- Python 3.12 for the standalone bridges
+> E. Bitsch, V. Ovdiienko, P. Stix, A. Saliger, N. Angel, and H. Orsolits, "MetaMove: Bare-Hand Mixed-Reality
+> Teleoperation of a Collaborative Robot with a Distance-Based Speed-Scaling Safety Layer," in *2026 IEEE International
+> Symposium on Mixed and Augmented Reality Adjunct (ISMAR-Adjunct), XR-SPro Workshop*, 2026.
 
----
+GitHub's "Cite this repository" uses [CITATION.cff](CITATION.cff).
 
-## Status
+## License
 
-- EGM joint streaming proven on the real GoFa at 250 Hz with sub-millisecond bridge RTT
-- MoveIt Servo end-to-end on real hardware with cartesian, joint, and pose command modes
-- Full pipeline demonstrated end-to-end on the real GoFa: Quest 3 -> ROS 2 -> Python EGM bridge -> controller
-- Six pick-and-place demo scenarios scoped (chess, stone sort, framing, mug, pins, big stone)
-
-## Team
-
-MetaMove is built by **Elias Bitsch**, **Viktoriia Ovdiienko**, and **Philip Stix**.
+[Apache License 2.0](LICENSE). Parts by others keep their own licenses, listed in
+[THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).

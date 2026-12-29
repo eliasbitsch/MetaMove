@@ -1,20 +1,14 @@
 # Local credentials
 
-This repository is public. No credential belongs in a tracked file.
+The repository is public. No credential belongs in a tracked file.
 
-## Meta AI Agent Bridge (`DevAgentSettings.asset`)
+**Robot controller.** Copy `secrets.example.env` to `secrets.local.env` and enter user and password of your controller.
+The tools read them from there or from the environment (`GOFA_USER`, `GOFA_PASS`). There is no built-in default.
 
-`unity-quest/Assets/Resources/DevAgentSettings.asset` is git-ignored. The Meta XR SDK creates the file
-when the Editor opens the project and writes the access token of this computer into it, on every start. There is
-nothing to fill in. In a fresh clone the AI Assistant panel of the Immersive Debugger is off; switch it on under
-Project Settings > Meta XR > Immersive Debugger.
+**Meta XR SDK.** On every start of the editor the SDK creates `unity-quest/Assets/Resources/DevAgentSettings.asset`, which
+is ignored by git. For a player build it writes an access token and the network address of your PC into it.
+`Assets/MetaMove/Editor/StripDevAgentToken.cs` removes both before they reach the APK. Keep it when you copy the build
+script.
 
-## Your own values
-
-`secrets.local.*` is git-ignored and is the place for notes such as passwords of the lab machines. The scripts in
-`robotstudio/` take the controller login from `GOFA_USER` and `GOFA_PASS`; without them they use the ABB default login
-from the public manual.
-
-## Check
-
-`sh tools/check-secrets.sh --install` once per clone. Commits and pushes with a filled token field are then refused.
+**Check.** `sh tools/check-secrets.sh --install` once per clone adds a git hook that refuses commits with known kinds of
+credentials. The CI scans every push with gitleaks.
