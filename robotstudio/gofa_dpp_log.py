@@ -8,7 +8,7 @@ Use case: companion to ros2/docker/metamove_bridge/dpp_playback.py during lab
 runs. The bridge drives the robot through waypoints via MoveIt; this script
 captures cartesian pose, joint state, exec/motion state, speed override, and
 energy counters every second. Per-phase energy delta + sample count go into
-summary.json — that's the data Alexandra needs for the DPP OperationalData
+summary.json — the data for the DPP OperationalData
 submodel.
 
 Usage:

@@ -4,7 +4,7 @@ The container cannot reach the controller (WSL mirrored networking blocks
 container->LAN), so RWS sampling runs HERE on Windows where it is fast and
 proven. Playback control (velocity param, pause/resume) goes via rosbridge.
 
-Phases & 1 Hz JSON snapshots per Alexandra's spec (DPP dynamic mode).
+Phases & 1 Hz JSON snapshots (digital product passport, dynamic mode).
 
 Usage:
   python dpp_orchestrate_win.py

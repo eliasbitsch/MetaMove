@@ -2,7 +2,7 @@
 DPP lab-run orchestrator — drives playback through the 4 phases and logs 1 Hz
 RWS snapshots, all in one process.
 
-Phases (matches Alexandra's request):
+Phases:
     normal : robot still, motors on        → /dpp_playback paused, v=0.25 (irrelevant)
     move   : waypoint loop, normal speed   → resume, v=0.25
     fast   : waypoint loop, full speed     → v=1.00

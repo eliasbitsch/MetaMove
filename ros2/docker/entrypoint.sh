@@ -15,11 +15,11 @@ fi
 
 cd "${WS:-/opt/metamove_ws}"
 
-if [ ! -d install ] && [ -d src ] && [ "${METAMOVE_AUTOBUILD:-1}" = "1" ]; then
-    echo "[entrypoint] install/ missing — running initial colcon build..."
+# install/ is a mounted volume, so the directory always exists: look for the built setup file.
+if [ ! -f install/setup.bash ] && [ -d src ] && [ "${METAMOVE_AUTOBUILD:-1}" = "1" ]; then
+    echo "[entrypoint] workspace not built yet - running initial colcon build..."
     set +e
-    rosdep install --from-paths src --ignore-src -r -y \
-        --skip-keys="abb_libegm abb_librws abb_egm_rws_managers" || true
+    rosdep install --from-paths src --ignore-src -r -y || true
     colcon build --symlink-install \
         --cmake-args -DCMAKE_BUILD_TYPE=Release \
         --event-handlers console_direct+

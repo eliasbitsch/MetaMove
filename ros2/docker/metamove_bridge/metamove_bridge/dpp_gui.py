@@ -12,7 +12,7 @@ Features:
   - Loop toggle (reshuffle each pass)
   - Start / Pause / Stop buttons
   - Sample logger toggle (1 Hz RWS snapshots tagged with current phase)
-  - Phase label (free text) appended to each sample for Alexandra's data
+  - Phase label (free text) appended to each sample for the DPP data
 
 Usage in container (with crb15000_complete already running):
     ros2 run metamove_bridge dpp_gui

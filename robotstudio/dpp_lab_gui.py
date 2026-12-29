@@ -1,5 +1,5 @@
 """
-DPP Lab GUI — all-in-one for the Alexandra DPP run.
+DPP Lab GUI — all-in-one for the DPP (digital product passport) run.
 
 Loads waypoints from ~/dpp_waypoints.yaml (teached via "snap" tool earlier),
 drives them in a continuous loop via persistent UDP EGM at speed controlled
